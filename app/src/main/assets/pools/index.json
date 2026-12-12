@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "updated": "2026-12-12",
+  "source": "NCVEC question pools, public domain",
+  "pools": [
+    {
+      "id": "technician-2026-2030",
+      "name": "Technician 2026–2030",
+      "licenseClass": "Technician",
+      "element": 2,
+      "validFrom": "2026-07-01",
+      "validUntil": "2030-06-30",
+      "examQuestions": 35,
+      "passingScore": 26,
+      "questionCount": 409,
+      "updated": "2026-02-19",
+      "poolUrl": "pools/technician-2026-2030.json"
+    },
+    {
+      "id": "general-2023-2027",
+      "name": "General 2023–2027",
+      "licenseClass": "General",
+      "element": 3,
+      "validFrom": "2023-07-01",
+      "validUntil": "2027-06-30",
+      "examQuestions": 35,
+      "passingScore": 26,
+      "questionCount": 423,
+      "updated": "2026-02-04",
+      "poolUrl": "pools/general-2023-2027.json"
+    },
+    {
+      "id": "extra-2024-2028",
+      "name": "Amateur Extra 2024–2028",
+      "licenseClass": "Extra",
+      "element": 4,
+      "validFrom": "2024-07-01",
+      "validUntil": "2028-06-30",
+      "examQuestions": 50,
+      "passingScore": 37,
+      "questionCount": 599,
+      "updated": "2026-02-04",
+      "poolUrl": "pools/extra-2024-2028.json"
+    }
+  ]
+}

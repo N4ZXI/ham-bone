@@ -1,0 +1,322 @@
+package app.hambone
+
+import android.app.Application
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import app.hambone.data.CallLookup
+import app.hambone.data.ExamGenerator
+import app.hambone.data.ExamSession
+import app.hambone.data.Pool
+import app.hambone.data.PoolDates
+import app.hambone.data.PoolRepository
+import app.hambone.data.PoolSummary
+import app.hambone.data.PracticeSession
+import app.hambone.data.Profile
+import app.hambone.data.ProfileStore
+import app.hambone.print.PaperKind
+import app.hambone.print.PrintRequest
+import kotlinx.coroutines.launch
+
+enum class Route { WELCOME, SETUP, HOME, POOLS, PRACTICE, EXAM, RESULT }
+
+class AppViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val store = ProfileStore(application)
+    private val repository = PoolRepository(application)
+
+    var route by mutableStateOf(Route.WELCOME)
+        private set
+    var profile by mutableStateOf(store.load())
+        private set
+    var pools by mutableStateOf<List<PoolSummary>>(emptyList())
+        private set
+    var selectedClass by mutableStateOf("Technician")
+        private set
+    var seedText by mutableStateOf("")
+        private set
+    var exam by mutableStateOf<ExamSession?>(null)
+        private set
+    var practice by mutableStateOf<PracticeSession?>(null)
+        private set
+    var busy by mutableStateOf(false)
+        private set
+    var lookupBusy by mutableStateOf(false)
+        private set
+    var notice by mutableStateOf<String?>(null)
+        private set
+    var lastChecked by mutableStateOf(store.lastPoolCheck)
+        private set
+
+    val isFirstRun: Boolean get() = profile.name.isBlank() && profile.call.isBlank()
+
+    init {
+        reloadPools()
+        seedText = ExamGenerator.randomSeed().toString()
+        val summary = pools.firstOrNull { it.pool?.validUntil.orEmpty().isNotEmpty() }
+        selectedClass = summary?.ref?.licenseClass ?: "Technician"
+        if (profile.licenseClass.isNotBlank()) {
+            pools.firstOrNull { it.ref.licenseClass.equals(profile.licenseClass, true) }?.let {
+                selectedClass = it.ref.licenseClass
+            }
+        }
+        val stale = System.currentTimeMillis() - store.lastPoolCheck > 12L * 60 * 60 * 1000
+        if (stale) refreshPools(silent = true)
+    }
+
+    fun selectedSummary(): PoolSummary? = pools.firstOrNull { it.ref.licenseClass == selectedClass }
+
+    fun selectedPool(): Pool? = selectedSummary()?.pool
+
+    fun reloadPools() {
+        val index = repository.readIndex()
+        val loaded = index.pools.map { ref ->
+            PoolSummary(ref, repository.readPool(ref.id), PoolDates.status(ref.validFrom, ref.validUntil))
+        }
+        pools = loaded
+    }
+
+    fun begin() {
+        route = if (isFirstRun) Route.SETUP else Route.HOME
+    }
+
+    fun openSetup() {
+        route = Route.SETUP
+    }
+
+    fun openHome() {
+        route = Route.HOME
+    }
+
+    fun openPools() {
+        route = Route.POOLS
+    }
+
+    fun dismissNotice() {
+        notice = null
+    }
+
+    fun saveProfile(updated: Profile) {
+        profile = updated.copy(call = updated.call.trim().uppercase())
+        store.save(profile)
+        profile.licenseClass.takeIf { it.isNotBlank() }?.let { licenseClass ->
+            pools.firstOrNull { it.ref.licenseClass.equals(licenseClass, true) }?.let {
+                selectedClass = it.ref.licenseClass
+            }
+        }
+        route = Route.HOME
+    }
+
+    fun updateProfile(updated: Profile) {
+        profile = updated.copy(call = updated.call.trim().uppercase())
+        store.save(profile)
+    }
+
+    fun selectClass(licenseClass: String) {
+        selectedClass = licenseClass
+        val expired = selectedSummary()?.expiry?.expired == true
+        if (expired) {
+            notice = "The $licenseClass pool has expired. Update the pools before you start."
+        }
+    }
+
+    fun setSeed(text: String) {
+        seedText = text.filter { it.isDigit() }.take(6)
+    }
+
+    fun randomSeed() {
+        seedText = ExamGenerator.randomSeed().toString()
+    }
+
+    fun seedOrNull(): Long? = seedText.toLongOrNull()?.takeIf { ExamGenerator.isValidSeed(it) }
+
+    fun lookupCall(call: String) {
+        if (lookupBusy) return
+        viewModelScope.launch {
+            lookupBusy = true
+            val result = CallLookup.lookup(call)
+            lookupBusy = false
+            result.found?.let { found ->
+                profile = profile.copy(
+                    call = found.call,
+                    licenseeName = found.name,
+                    licenseClass = found.licenseClass,
+                    location = found.location,
+                    status = found.status,
+                    expires = found.expires,
+                    gmrsCalls = found.gmrsCalls,
+                    lookupSource = found.source,
+                    lookupAt = System.currentTimeMillis(),
+                )
+            }
+            notice = result.message
+        }
+    }
+
+    fun startExam() {
+        val pool = selectedPool() ?: run {
+            notice = "No local copy of the $selectedClass pool. Open Question pools and check for updates."
+            return
+        }
+        val summary = selectedSummary()!!
+        if (summary.expiry.expired) {
+            notice = "The ${pool.name} pool has expired. Update the pools before you start."
+            return
+        }
+        val seed = seedOrNull() ?: run {
+            notice = "Enter a seed from 1 to 999999."
+            return
+        }
+        val questions = ExamGenerator.generate(pool, seed)
+        exam = ExamSession(
+            poolId = pool.id,
+            licenseClass = pool.licenseClass,
+            poolName = pool.name,
+            validUntil = pool.validUntil,
+            passingScore = pool.passingScore,
+            seed = seed,
+            startedAt = System.currentTimeMillis(),
+            questions = questions,
+        )
+        practice = null
+        route = Route.EXAM
+    }
+
+    fun answerExam(index: Int, choice: Int) {
+        exam = exam?.withAnswer(index, choice)
+    }
+
+    fun finishExam() {
+        val current = exam ?: return
+        exam = current.copy(finished = true)
+        route = Route.RESULT
+    }
+
+    fun abandonExam() {
+        exam = null
+        route = Route.HOME
+    }
+
+    fun startPractice() {
+        val pool = selectedPool() ?: run {
+            notice = "No local copy of the $selectedClass pool. Open Question pools and check for updates."
+            return
+        }
+        if (selectedSummary()?.expiry?.expired == true) {
+            notice = "The ${pool.name} pool has expired. Update the pools before you practice."
+            return
+        }
+        val seed = seedOrNull() ?: run {
+            notice = "Enter a seed from 1 to 999999."
+            return
+        }
+        practice = PracticeSession(
+            poolId = pool.id,
+            licenseClass = pool.licenseClass,
+            poolName = pool.name,
+            seed = seed,
+            order = ExamGenerator.practiceOrder(pool, seed),
+        )
+        exam = null
+        route = Route.PRACTICE
+    }
+
+    fun choosePractice(choice: Int) {
+        val current = practice ?: return
+        if (current.answered) return
+        val correct = current.question.correct == choice
+        practice = current.copy(
+            chosen = choice,
+            hits = current.hits + if (correct) 1 else 0,
+            misses = current.misses + if (correct) 0 else 1,
+        )
+    }
+
+    fun nextPractice() {
+        val current = practice ?: return
+        practice = current.copy(position = current.position + 1, chosen = null)
+    }
+
+    fun endPractice() {
+        practice = null
+        route = Route.HOME
+    }
+
+    fun newTest() {
+        exam = null
+        randomSeed()
+        route = Route.HOME
+    }
+
+    fun refreshPools(silent: Boolean = false) {
+        if (busy) return
+        viewModelScope.launch {
+            busy = true
+            val result = repository.refresh()
+            reloadPools()
+            lastChecked = System.currentTimeMillis()
+            store.lastPoolCheck = lastChecked
+            store.lastPoolMessage = result.message
+            busy = false
+            if (!silent || !result.ok) notice = result.message
+        }
+    }
+
+    private fun poolById(id: String?): Pool? =
+        id?.let { pid -> pools.firstOrNull { it.pool?.id == pid }?.pool }
+
+    /** Local image file for a figure name such as "T-2" or "E7-1". */
+    fun figureFor(name: String?): java.io.File? {
+        if (name.isNullOrBlank()) return null
+        val pool = poolById(practice?.poolId) ?: poolById(exam?.poolId) ?: selectedPool() ?: return null
+        return repository.figureFile(pool, name)
+    }
+
+    fun printRequest(kind: PaperKind): PrintRequest? {
+        val current = exam ?: return null
+        val summary = pools.firstOrNull { it.pool?.id == current.poolId } ?: return null
+        val pool = summary.pool ?: return null
+        val figures = pool.figures.keys
+            .mapNotNull { name -> repository.figureFile(pool, name)?.let { name to it } }
+            .toMap()
+        return PrintRequest(
+            licenseClass = current.licenseClass,
+            poolName = current.poolName,
+            seed = current.seed,
+            questions = current.questions,
+            answers = current.answers,
+            finished = current.finished,
+            score = current.score,
+            passingScore = current.passingScore,
+            passed = current.passed,
+            profile = profile,
+            figures = figures,
+            kind = kind,
+        )
+    }
+
+    fun blankPrintRequest(kind: PaperKind): PrintRequest? {
+        val pool = selectedPool() ?: return null
+        val seed = seedOrNull() ?: return null
+        val questions = ExamGenerator.generate(pool, seed)
+        val figures = pool.figures.keys
+            .mapNotNull { name -> repository.figureFile(pool, name)?.let { name to it } }
+            .toMap()
+        return PrintRequest(
+            licenseClass = pool.licenseClass,
+            poolName = pool.name,
+            seed = seed,
+            questions = questions,
+            answers = List(questions.size) { null },
+            finished = false,
+            score = 0,
+            passingScore = pool.passingScore,
+            passed = false,
+            profile = profile,
+            figures = figures,
+            kind = kind,
+        )
+    }
+}

@@ -1,0 +1,105 @@
+# Ham Bone
+
+**Bone up on your ham radio exam.**
+
+Ham Bone is an Android app that makes amateur radio practice examinations from
+the current NCVEC question pools, exactly the way a real exam is built:
+
+- Technician 2026–2030 (Element 2, 35 questions, 26 to pass)
+- General 2023–2027 (Element 3, 35 questions, 26 to pass)
+- Amateur Extra 2024–2028 (Element 4, 50 questions, 37 to pass)
+
+## Download
+
+The signed APK is in this repository at `dist/HamBone-1.0.0.apk`, and on the
+[Releases](../../releases) page.
+
+Android 8.0 (API 26) or later. The app works offline after the first start,
+because a starter copy of every pool and figure is inside the APK.
+
+## What the app does
+
+- **Welcome and setup.** Enter your name, age and call sign. "Look up" reads
+  the FCC licence database and shows the licence holder, class, location,
+  status, expiry and any GMRS call sign held under the same FRN.
+- **Question pools.** Each pool carries the NCVEC release date and its valid
+  from / valid until dates. The app shows the days left, warns before a pool
+  expires, and downloads a new pool and its figures from
+  [N4ZXI/ham-bone-pools](https://github.com/N4ZXI/ham-bone-pools) when the
+  NCVEC publishes one. Pools and figures are stored on the phone.
+- **Seeded tests.** A seed of 1 to 999999 builds the test. The same seed and
+  the same pool give the same questions, in the same order, on every device.
+  The number of questions per subelement is taken from the NCVEC syllabus, so
+  a Technician or General test has 35 questions and an Extra test has 50.
+- **Practice.** An endless drill that keeps a running hit / miss score and
+  shows the correct answer after each question.
+- **Mock exam.** The same test the app would print, with no feedback and no
+  scoring until you finish. Then it gives a pass / fail result and a review.
+- **Print.** Two separate print jobs, each page with a header that shows the
+  date, seed, test and operator name / call:
+  - the test booklet, with answer boxes (and marked answers for a completed
+    test);
+  - the instructor answer key, with the correct letter, the full answer text,
+    and the candidate's answer when the test is finished.
+- **Figures.** Diagrams come from the NCVEC pool files and are shown in the
+  app and in the printed pages.
+
+## Seed and reproducibility
+
+The generator uses `java.util.Random`, whose sequence is fixed by the Java
+specification. It shuffles each subelement in question-ID order and takes the
+syllabus count. Given the same pool release and the same seed, the test is
+identical. A different pool release gives a different test, which is why the
+pool name and release date are printed in the header.
+
+## Lookup sources
+
+`gmrs.app` runs its licence database inside the browser (SQLite/WASM), so it
+has no server API. Ham Bone uses the same FCC ULS records through two small
+public JSON services:
+
+1. `opencallbook.com/api/v1/licenses/{call}` — includes the GMRS licences held
+   under the same FRN, like gmrs.app.
+2. `callook.info/{call}/json` — fallback.
+
+No account or key is needed. If the lookup fails, you can type your details by
+hand.
+
+## Build
+
+Requirements: JDK 17 or 21, Android SDK platform 35.
+
+```bash
+./gradlew assembleDebug        # app/build/outputs/apk/debug/app-debug.apk
+./gradlew assembleRelease      # needs keystore.properties, see below
+./gradlew testDebugUnitTest    # pool shape, seed determinism, figures
+```
+
+Release signing:
+
+```properties
+# keystore.properties (not committed)
+storeFile=keystore/ham-bone.jks
+storePassword=...
+keyAlias=ham-bone
+keyPassword=...
+```
+
+## Question pool data
+
+The pool repository is [N4ZXI/ham-bone-pools](https://github.com/N4ZXI/ham-bone-pools).
+It holds the JSON pools, the NCVEC figures, and `tools/build_pools.py`, which
+rebuilds everything from the official NCVEC `.docx` files. Questions are
+public domain, released by the NCVEC Question Pool Committee.
+
+The `question-pools/` folder in this workspace is that repository. It is not
+part of this git repository.
+
+## Notes and limits
+
+- Printing goes through the Android print service (a printer, or "Save as
+  PDF"). Page headers repeat on every page.
+- The app is a study aid. It does not replace an FCC examination session, and
+  it does not connect to the FCC to file anything.
+- Only the operator profile and pool copies are stored, both on the phone.
+  Nothing is sent anywhere except the call-sign lookup and the pool download.

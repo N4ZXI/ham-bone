@@ -1,0 +1,518 @@
+package app.hambone.print
+
+import android.content.Context
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.graphics.pdf.PdfDocument
+import android.os.Bundle
+import android.os.CancellationSignal
+import android.os.ParcelFileDescriptor
+import android.print.PageRange
+import android.print.PrintAttributes
+import android.print.PrintDocumentAdapter
+import android.print.PrintDocumentInfo
+import android.print.PrintManager
+import app.hambone.data.Profile
+import app.hambone.data.Question
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+enum class PaperKind { TEST, ANSWER_KEY }
+
+/** Everything the printed pages need. */
+data class PrintRequest(
+    val licenseClass: String,
+    val poolName: String,
+    val seed: Long,
+    val questions: List<Question>,
+    val answers: List<Int?>,
+    val finished: Boolean,
+    val score: Int,
+    val passingScore: Int,
+    val passed: Boolean,
+    val profile: Profile,
+    val figures: Map<String, File>,
+    val kind: PaperKind,
+    val date: Date = Date(),
+)
+
+private sealed interface Item {
+    data class Text(
+        val x: Float,
+        val y: Float,
+        val text: String,
+        val size: Float,
+        val bold: Boolean = false,
+        val color: Int = Color.BLACK,
+    ) : Item
+
+    data class Image(val file: File, val x: Float, val y: Float, val width: Float, val height: Float) : Item
+    data class Rule(val x0: Float, val x1: Float, val y: Float, val width: Float = 0.6f) : Item
+}
+
+private class Page(val items: MutableList<Item> = mutableListOf())
+
+/**
+ * A fully laid out print job: header and footer on every page, then the
+ * question booklet or the instructor answer key.
+ */
+class ExamPaper private constructor(
+    val title: String,
+    private val width: Float,
+    private val height: Float,
+    private val margin: Float,
+    private val headerLines: List<String>,
+    private val footerLines: List<String>,
+    private val seed: Long,
+    private val pages: List<Page>,
+) {
+
+    val pageCount: Int get() = pages.size
+
+    fun pdfDocument(): PdfDocument {
+        val document = PdfDocument()
+        pages.forEachIndexed { index, page ->
+            val info = PdfDocument.PageInfo.Builder(width.toInt(), height.toInt(), index + 1).create()
+            val pdfPage = document.startPage(info)
+            drawPage(pdfPage.canvas, page, index + 1)
+            document.finishPage(pdfPage)
+        }
+        return document
+    }
+
+    private fun drawPage(canvas: Canvas, page: Page, number: Int) {
+        canvas.drawColor(Color.WHITE)
+        val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK }
+        val grey = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.DKGRAY }
+
+        var y = margin - 12f
+        text.typeface = Typeface.create("sans-serif", Typeface.BOLD)
+        text.textSize = 13f
+        canvas.drawText("HAM BONE", margin, y, text)
+        text.typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+        text.textSize = 8.5f
+        grey.textSize = 8.5f
+        canvas.drawText("Amateur radio practice examination", margin, y + 11f, grey)
+
+        val pageLabel = "Page $number of $pageCount"
+        val labelWidth = text.measureText(pageLabel)
+        canvas.drawText(pageLabel, width - margin - labelWidth, y, text)
+
+        var lineY = y + 24f
+        for (line in headerLines) {
+            canvas.drawText(line, margin, lineY, grey)
+            lineY += 11f
+        }
+        val rule = Paint().apply { color = Color.LTGRAY; strokeWidth = 0.8f }
+        canvas.drawLine(margin, lineY - 3f, width - margin, lineY - 3f, rule)
+
+        for (item in page.items) {
+            when (item) {
+                is Item.Text -> {
+                    text.color = item.color
+                    text.typeface = Typeface.create(
+                        "sans-serif",
+                        if (item.bold) Typeface.BOLD else Typeface.NORMAL,
+                    )
+                    text.textSize = item.size
+                    canvas.drawText(item.text, item.x, item.y, text)
+                }
+                is Item.Image -> {
+                    runCatching {
+                        val bitmap = BitmapFactory.decodeFile(item.file.path) ?: return@runCatching
+                        val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+                        canvas.drawBitmap(
+                            bitmap,
+                            android.graphics.Rect(0, 0, bitmap.width, bitmap.height),
+                            android.graphics.RectF(item.x, item.y, item.x + item.width, item.y + item.height),
+                            paint,
+                        )
+                        bitmap.recycle()
+                    }
+                }
+                is Item.Rule -> {
+                    val paint = Paint().apply { color = Color.LTGRAY; strokeWidth = item.width }
+                    canvas.drawLine(item.x0, item.y, item.x1, item.y, paint)
+                }
+            }
+        }
+
+        val footerY = height - margin + 18f
+        canvas.drawLine(margin, footerY - 12f, width - margin, footerY - 12f, rule)
+        grey.textSize = 8.5f
+        canvas.drawText(footerLines.joinToString("   |   "), margin, footerY, grey)
+        val right = "Seed $seed"
+        val rightWidth = grey.measureText(right)
+        canvas.drawText(right, width - margin - rightWidth, footerY, grey)
+    }
+
+    /** Lay a paper out for the given sheet size. */
+    class Builder(
+        private val media: PrintAttributes.MediaSize?,
+        private val request: PrintRequest,
+    ) {
+        private val width: Float =
+            if (media == null) 595f else (media.widthMils / 1000f) * 72f
+        private val height: Float =
+            if (media == null) 842f else (media.heightMils / 1000f) * 72f
+        private val margin: Float = if (width < 560f) 36f else 48f
+        private val contentWidth: Float = width - margin * 2
+
+        private val pages = mutableListOf<Page>()
+        private var page = Page()
+        private var y = 0f
+        private val measure = Paint(Paint.ANTI_ALIAS_FLAG)
+
+        private val dateText = SimpleDateFormat("MMM d, yyyy", Locale.US).format(request.date)
+
+        private val headerSpace: Float = margin + 54f
+
+        init {
+            pages += page
+            y = headerSpace
+        }
+
+        private fun newPage() {
+            page = Page()
+            pages += page
+            y = headerSpace
+        }
+
+        private fun bottomLimit(): Float = height - margin - 8f
+
+        private fun ensure(space: Float) {
+            if (y + space > bottomLimit()) newPage()
+        }
+
+        private fun wrap(text: String, size: Float, bold: Boolean, maxWidth: Float): List<String> {
+            measure.typeface = Typeface.create("sans-serif", if (bold) Typeface.BOLD else Typeface.NORMAL)
+            measure.textSize = size
+            val words = text.split(Regex("\\s+")).filter { it.isNotEmpty() }
+            if (words.isEmpty()) return listOf("")
+            val lines = mutableListOf<String>()
+            var current = StringBuilder()
+            for (word in words) {
+                val candidate = if (current.isEmpty()) word else "$current $word"
+                if (measure.measureText(candidate) <= maxWidth) {
+                    current = StringBuilder(candidate)
+                } else {
+                    if (current.isNotEmpty()) lines += current.toString()
+                    var rest = word
+                    while (measure.measureText(rest) > maxWidth && rest.length > 1) {
+                        var cut = rest.length
+                        while (cut > 1 && measure.measureText(rest.substring(0, cut)) > maxWidth) cut--
+                        lines += rest.substring(0, cut)
+                        rest = rest.substring(cut)
+                    }
+                    current = StringBuilder(rest)
+                }
+            }
+            if (current.isNotEmpty()) lines += current.toString()
+            return lines
+        }
+
+        private fun write(
+            text: String,
+            size: Float,
+            bold: Boolean = false,
+            indent: Float = 0f,
+            spaceAfter: Float = 2f,
+            color: Int = Color.BLACK,
+        ) {
+            val lines = wrap(text, size, bold, contentWidth - indent)
+            for (line in lines) {
+                ensure(size + 2f)
+                page.items += Item.Text(margin + indent, y + size, line, size, bold, color)
+                y += size * 1.3f
+            }
+            y += spaceAfter
+        }
+
+        private fun rule(spaceBefore: Float = 2f, spaceAfter: Float = 4f) {
+            ensure(spaceBefore + spaceAfter + 1f)
+            y += spaceBefore
+            page.items += Item.Rule(margin, width - margin, y)
+            y += spaceAfter
+        }
+
+        private fun figure(question: Question) {
+            val name = question.figure ?: return
+            val file = request.figures[name] ?: return
+            val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            runCatching { BitmapFactory.decodeFile(file.path, options) }
+            val sourceWidth = options.outWidth
+            val sourceHeight = options.outHeight
+            if (sourceWidth <= 0 || sourceHeight <= 0) return
+            var drawWidth = contentWidth * 0.82f
+            var drawHeight = drawWidth * sourceHeight / sourceWidth
+            val maxHeight = 210f
+            if (drawHeight > maxHeight) {
+                drawHeight = maxHeight
+                drawWidth = drawHeight * sourceWidth / sourceHeight
+            }
+            ensure(drawHeight + 10f)
+            val x = margin + (contentWidth - drawWidth) / 2f
+            page.items += Item.Image(file, x, y, drawWidth, drawHeight)
+            y += drawHeight + 6f
+        }
+
+        private fun headerLines(): List<String> {
+            val applicant = if (request.profile.name.isBlank() && request.profile.call.isBlank()) {
+                "Applicant: ______________________________"
+            } else {
+                val call = if (request.profile.call.isBlank()) "" else "  ${request.profile.call}"
+                "Applicant: ${request.profile.name}$call"
+            }
+            val kind = when {
+                request.kind == PaperKind.ANSWER_KEY -> "INSTRUCTOR ANSWER KEY"
+                request.finished -> "COMPLETED TEST"
+                else -> "TEST BOOKLET"
+            }
+            return listOf(
+                "Test: ${request.licenseClass} Class (${request.poolName})  |  Subject: $kind",
+                "Seed: ${request.seed}  |  Date: $dateText  |  ${request.questions.size} questions, ${request.passingScore} correct to pass",
+                applicant,
+            )
+        }
+
+        private fun footerLines(): List<String> =
+            listOf("Ham Bone", "${request.licenseClass} Class", if (request.kind == PaperKind.ANSWER_KEY) "Answer key" else "Seed ${request.seed}")
+
+        fun build(): ExamPaper {
+            if (request.kind == PaperKind.ANSWER_KEY) answerKey() else booklet()
+            if (page.items.isEmpty()) {
+                write("No questions.", 11f)
+            }
+            return ExamPaper(
+                title = "HamBone-${request.licenseClass}-seed${request.seed}-${request.kind.name.lowercase()}",
+                width = width,
+                height = height,
+                margin = margin,
+                headerLines = headerLines(),
+                footerLines = footerLines(),
+                seed = request.seed,
+                pages = pages,
+            )
+        }
+
+        private fun booklet() {
+            write(
+                "${request.licenseClass} Class examination",
+                18f,
+                bold = true,
+                spaceAfter = 2f,
+            )
+            if (request.finished) {
+                val pct = if (request.questions.isEmpty()) 0 else request.score * 100 / request.questions.size
+                write(
+                    "Result: ${request.score} of ${request.questions.size} correct ($pct%) - " +
+                        if (request.passed) "PASS" else "NOT PASSED",
+                    11f,
+                    bold = true,
+                    spaceAfter = 4f,
+                )
+            } else {
+                write(
+                    "Do not write in the margins. Mark one answer for each question. " +
+                        "A teacher's answer key with the same seed is printed separately.",
+                    10f,
+                    spaceAfter = 4f,
+                )
+            }
+            rule(spaceBefore = 0f, spaceAfter = 8f)
+
+            request.questions.forEachIndexed { index, question ->
+                ensure(56f)
+                write("${index + 1}.  ${question.id}", 10.5f, bold = true, spaceAfter = 1f)
+                write(question.question, 10.5f, spaceAfter = 3f)
+                figure(question)
+                question.answers.forEachIndexed { choiceIndex, answer ->
+                    val letter = ('A'.code + choiceIndex).toChar()
+                    val chosen = request.answers.getOrNull(index) == choiceIndex
+                    val box = if (request.finished && chosen) "[ X ]" else "[   ]"
+                    hanging("$box  $letter.  ", answer, 10f, bold = chosen)
+                }
+                y += 7f
+            }
+        }
+
+        private fun hanging(prefix: String, text: String, size: Float, bold: Boolean = false) {
+            measure.typeface = Typeface.create("sans-serif", if (bold) Typeface.BOLD else Typeface.NORMAL)
+            measure.textSize = size
+            val indent = measure.measureText(prefix)
+            val lines = wrap(text, size, bold, contentWidth - indent)
+            lines.forEachIndexed { i, line ->
+                ensure(size + 2f)
+                if (i == 0) {
+                    page.items += Item.Text(margin, y + size, prefix + line, size, bold)
+                } else {
+                    page.items += Item.Text(margin + indent, y + size, line, size, bold)
+                }
+                y += size * 1.3f
+            }
+            y += 1f
+        }
+
+        private fun answerKey() {
+            write(
+                "${request.licenseClass} Class instructor answer key",
+                18f,
+                bold = true,
+                spaceAfter = 3f,
+            )
+            if (request.finished) {
+                val pct = if (request.questions.isEmpty()) 0 else request.score * 100 / request.questions.size
+                write(
+                    "Candidate: ${request.profile.display}   Score: ${request.score} / ${request.questions.size} " +
+                        "($pct%)   Needed: ${request.passingScore}   Result: ${if (request.passed) "PASS" else "NOT PASSED"}",
+                    10.5f,
+                    bold = true,
+                    spaceAfter = 4f,
+                )
+            } else {
+                write(
+                    "Blank test - no candidate answers yet. Grade the printed test against the Key column.",
+                    10.5f,
+                    spaceAfter = 4f,
+                )
+            }
+            rule(spaceBefore = 0f, spaceAfter = 6f)
+
+            val columns = keyColumns()
+            headerRow(columns)
+            request.questions.forEachIndexed { index, question ->
+                val chosen = request.answers.getOrNull(index)
+                val key = letterFor(question.correct)
+                val cells = mutableListOf(
+                    "${index + 1}",
+                    question.id,
+                    key.toString(),
+                )
+                if (request.finished) {
+                    cells += when {
+                        chosen == null -> "-"
+                        chosen == question.correct -> "${letterFor(chosen)} OK"
+                        else -> "${letterFor(chosen)} X"
+                    }
+                }
+                cells += question.answers.getOrElse(question.correct) { "" }
+                dataRow(columns, cells)
+            }
+            y += 4f
+            write("Key: A-D is the correct answer. OK = correct, X = wrong. Seed ${request.seed}, printed $dateText.", 8.5f, color = Color.DKGRAY)
+        }
+
+        private fun letterFor(index: Int): Char = ('A'.code + index).toChar()
+
+        private fun keyColumns(): List<Float> {
+            val widths = if (request.finished) {
+                listOf(0f, 26f, 62f, 96f, 150f)
+            } else {
+                listOf(0f, 26f, 62f, 100f)
+            }
+            return widths
+        }
+
+        private fun headerRow(columns: List<Float>) {
+            ensure(18f)
+            val labels = if (request.finished) {
+                listOf("No.", "ID", "Key", "Candidate", "Correct answer")
+            } else {
+                listOf("No.", "ID", "Key", "Correct answer")
+            }
+            labels.forEachIndexed { i, label ->
+                val x = margin + columns[i]
+                page.items += Item.Text(x, y + 9f, label, 9f, bold = true)
+            }
+            y += 13f
+            page.items += Item.Rule(margin, width - margin, y, 0.6f)
+            y += 6f
+        }
+
+        private fun dataRow(columns: List<Float>, cells: List<String>) {
+            val answerX = columns.last()
+            val answerWidth = contentWidth - answerX
+            measure.typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+            measure.textSize = 9.5f
+            val answerLines = wrap(cells.last(), 9.5f, false, answerWidth)
+            val rowHeight = maxOf(answerLines.size * 12.2f, 13f)
+            ensure(rowHeight + 2f)
+            val top = y
+            for (i in 0 until cells.size - 1) {
+                page.items += Item.Text(margin + columns[i], top + 9.5f, cells[i], 9.5f)
+            }
+            answerLines.forEachIndexed { i, line ->
+                page.items += Item.Text(margin + answerX, top + 9.5f + i * 12.2f, line, 9.5f)
+            }
+            y = top + rowHeight + 5f
+            page.items += Item.Rule(margin, width - margin, y - 2f, 0.35f)
+        }
+    }
+}
+
+/** Print adapter that renders [ExamPaper] pages through the Android print service. */
+class ExamPrintAdapter(
+    private val builder: (PrintAttributes?) -> ExamPaper,
+) : PrintDocumentAdapter() {
+
+    private var attributes: PrintAttributes? = null
+
+    override fun onLayout(
+        oldAttributes: PrintAttributes?,
+        newAttributes: PrintAttributes?,
+        cancellationSignal: CancellationSignal?,
+        callback: LayoutResultCallback,
+        extras: Bundle?,
+    ) {
+        attributes = newAttributes
+        val paper = builder(newAttributes)
+        val info = PrintDocumentInfo.Builder(paper.title)
+            .setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT)
+            .setPageCount(paper.pageCount)
+            .build()
+        callback.onLayoutFinished(info, oldAttributes != newAttributes)
+    }
+
+    override fun onWrite(
+        pages: Array<out PageRange>?,
+        destination: ParcelFileDescriptor,
+        cancellationSignal: CancellationSignal?,
+        callback: WriteResultCallback,
+    ) {
+        try {
+            val paper = builder(attributes)
+            val document = paper.pdfDocument()
+            ParcelFileDescriptor.AutoCloseOutputStream(destination).use { output ->
+                document.writeTo(output)
+            }
+            document.close()
+            callback.onWriteFinished(arrayOf(PageRange.ALL_PAGES))
+        } catch (e: Exception) {
+            callback.onWriteFailed(e.message ?: "Could not write the document")
+        }
+    }
+}
+
+/** Send a test booklet or answer key to the Android print service. */
+object ExamPrinter {
+
+    fun print(context: Context, request: PrintRequest) {
+        val printManager = context.getSystemService(PrintManager::class.java) ?: return
+        val jobName = "HamBone ${request.licenseClass} seed ${request.seed} " +
+            if (request.kind == PaperKind.ANSWER_KEY) "answer key" else "test"
+        val attributes = PrintAttributes.Builder()
+            .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
+            .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
+            .build()
+        printManager.print(
+            jobName,
+            ExamPrintAdapter { incoming -> ExamPaper.Builder(incoming?.mediaSize ?: PrintAttributes.MediaSize.ISO_A4, request).build() },
+            attributes,
+        )
+    }
+}

@@ -1,0 +1,16 @@
+# Paths that Gradle/Android and the release tooling create or keep private.
+.gradle/
+build/
+app/build/
+local.properties
+keystore.properties
+keystore/
+*.jks
+*.keystore
+.idea/
+*.iml
+captures/
+.DS_Store
+
+# The question pool repository is a separate git repository.
+question-pools/
