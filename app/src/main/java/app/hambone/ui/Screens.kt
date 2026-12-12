@@ -23,6 +23,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -265,6 +266,7 @@ fun HomeScreen(vm: AppViewModel) {
                     color = Paper,
                 )
             }
+            TextButton(onClick = { vm.openHistory() }) { Text("History") }
             TextButton(onClick = { vm.openSetup() }) { Text("Operator") }
         }
         NoticeBar(vm.notice) { vm.dismissNotice() }
@@ -312,6 +314,27 @@ fun HomeScreen(vm: AppViewModel) {
                 text = "${s.ref.name}: ${s.expiry.label}. Pool valid ${PoolDates.show(s.ref.validFrom)} to ${PoolDates.show(s.ref.validUntil)}.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = color,
+            )
+        }
+
+        Panel {
+            Text("Mock exam clock", style = MaterialTheme.typography.titleMedium, color = Amber)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(30, 60, 90, 0).forEach { minutes ->
+                    FilterChip(
+                        selected = vm.examLimitMinutes == minutes,
+                        onClick = { vm.chooseExamLimit(minutes) },
+                        label = { Text(if (minutes == 0) "No limit" else "$minutes min") },
+                    )
+                }
+            }
+            Text(
+                "The FCC sets no time limit. The examiners set the pace at the session, and " +
+                    "most give about 30 minutes for each element. When the clock reaches zero the " +
+                    "test closes itself, and questions with no answer count as wrong.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 12.sp,
             )
         }
 

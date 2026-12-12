@@ -100,11 +100,26 @@ data class ExamSession(
     val questions: List<Question>,
     val answers: List<Int?> = List(questions.size) { null },
     val finished: Boolean = false,
+    /** Seconds allowed for the test. 0 means no clock. */
+    val limitSeconds: Int = 0,
+    /** True when the clock ran out and the test closed itself. */
+    val timedOut: Boolean = false,
+    val finishedAt: Long = 0L,
 ) {
     val total: Int get() = questions.size
     val answered: Int get() = answers.count { it != null }
     val score: Int get() = questions.indices.count { answers[it] == questions[it].correct }
     val passed: Boolean get() = score >= passingScore
+    val hasLimit: Boolean get() = limitSeconds > 0
+
+    fun usedSeconds(now: Long = System.currentTimeMillis()): Int {
+        val end = if (finishedAt > 0L) finishedAt else now
+        return ((end - startedAt).coerceAtLeast(0L) / 1000L).toInt()
+    }
+
+    /** Seconds left on the clock. Unused when [hasLimit] is false. */
+    fun remainingSeconds(now: Long = System.currentTimeMillis()): Int =
+        if (!hasLimit) 0 else (limitSeconds - usedSeconds(now)).coerceAtLeast(0)
 
     fun withAnswer(index: Int, choice: Int?): ExamSession {
         if (index !in answers.indices) return this

@@ -9,6 +9,8 @@ import androidx.lifecycle.viewModelScope
 import app.hambone.data.CallLookup
 import app.hambone.data.ExamGenerator
 import app.hambone.data.ExamSession
+import app.hambone.data.HistoryEntry
+import app.hambone.data.HistoryStore
 import app.hambone.data.Pool
 import app.hambone.data.PoolDates
 import app.hambone.data.PoolRepository
@@ -20,12 +22,13 @@ import app.hambone.print.PaperKind
 import app.hambone.print.PrintRequest
 import kotlinx.coroutines.launch
 
-enum class Route { WELCOME, SETUP, HOME, POOLS, PRACTICE, EXAM, RESULT }
+enum class Route { WELCOME, SETUP, HOME, POOLS, PRACTICE, EXAM, RESULT, HISTORY }
 
 class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     private val store = ProfileStore(application)
     private val repository = PoolRepository(application)
+    private val historyStore = HistoryStore(application)
 
     var route by mutableStateOf(Route.WELCOME)
         private set
@@ -50,10 +53,17 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     var lastChecked by mutableStateOf(store.lastPoolCheck)
         private set
 
+    /** Minutes allowed for a mock exam. 0 means no clock. */
+    var examLimitMinutes by mutableStateOf(store.examLimitMinutes)
+        private set
+    var history by mutableStateOf<List<HistoryEntry>>(emptyList())
+        private set
+
     val isFirstRun: Boolean get() = profile.name.isBlank() && profile.call.isBlank()
 
     init {
         reloadPools()
+        reloadHistory()
         seedText = ExamGenerator.randomSeed().toString()
         val summary = pools.firstOrNull { it.pool?.validUntil.orEmpty().isNotEmpty() }
         selectedClass = summary?.ref?.licenseClass ?: "Technician"
@@ -94,6 +104,30 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         route = Route.POOLS
     }
 
+    fun openHistory() {
+        reloadHistory()
+        route = Route.HISTORY
+    }
+
+    /** Operators keep separate histories: one per call sign, or per name. */
+    fun reloadHistory() {
+        history = historyStore.load(historyStore.operatorKey(profile))
+    }
+
+    fun clearHistory() {
+        historyStore.clear(historyStore.operatorKey(profile))
+        history = emptyList()
+    }
+
+    fun chooseExamLimit(minutes: Int) {
+        examLimitMinutes = minutes.coerceIn(0, 180)
+        store.examLimitMinutes = examLimitMinutes
+    }
+
+    private fun addHistory(entry: HistoryEntry) {
+        history = historyStore.add(historyStore.operatorKey(profile), entry)
+    }
+
     fun dismissNotice() {
         notice = null
     }
@@ -101,6 +135,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun saveProfile(updated: Profile) {
         profile = updated.copy(call = updated.call.trim().uppercase())
         store.save(profile)
+        reloadHistory()
         profile.licenseClass.takeIf { it.isNotBlank() }?.let { licenseClass ->
             pools.firstOrNull { it.ref.licenseClass.equals(licenseClass, true) }?.let {
                 selectedClass = it.ref.licenseClass
@@ -112,6 +147,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun updateProfile(updated: Profile) {
         profile = updated.copy(call = updated.call.trim().uppercase())
         store.save(profile)
+        reloadHistory()
     }
 
     fun selectClass(licenseClass: String) {
@@ -179,6 +215,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             seed = seed,
             startedAt = System.currentTimeMillis(),
             questions = questions,
+            limitSeconds = examLimitMinutes * 60,
         )
         practice = null
         route = Route.EXAM
@@ -188,9 +225,31 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         exam = exam?.withAnswer(index, choice)
     }
 
-    fun finishExam() {
+    fun finishExam(timedOut: Boolean = false) {
         val current = exam ?: return
-        exam = current.copy(finished = true)
+        if (current.finished) return
+        val closed = current.copy(
+            finished = true,
+            timedOut = timedOut,
+            finishedAt = System.currentTimeMillis(),
+        )
+        exam = closed
+        addHistory(
+            HistoryEntry(
+                kind = HistoryEntry.KIND_EXAM,
+                at = closed.finishedAt,
+                licenseClass = closed.licenseClass,
+                poolName = closed.poolName,
+                seed = closed.seed,
+                score = closed.score,
+                total = closed.total,
+                passingScore = closed.passingScore,
+                passed = closed.passed,
+                timedOut = timedOut,
+                limitSeconds = closed.limitSeconds,
+                usedSeconds = closed.usedSeconds(),
+            ),
+        )
         route = Route.RESULT
     }
 
@@ -240,6 +299,22 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun endPractice() {
+        val current = practice
+        if (current != null && current.asked > 0) {
+            addHistory(
+                HistoryEntry(
+                    kind = HistoryEntry.KIND_PRACTICE,
+                    at = System.currentTimeMillis(),
+                    licenseClass = current.licenseClass,
+                    poolName = current.poolName,
+                    seed = current.seed,
+                    score = current.hits,
+                    total = current.asked,
+                    hits = current.hits,
+                    misses = current.misses,
+                ),
+            )
+        }
         practice = null
         route = Route.HOME
     }

@@ -11,9 +11,10 @@ the current NCVEC question pools, exactly the way a real exam is built:
 
 ## Download
 
-Download the signed APK: [HamBone-1.0.0.apk](https://github.com/N4ZXI/ham-bone/releases/download/v1.0.0/HamBone-1.0.0.apk)
-(7.6 MB). It is also in this repository at `dist/HamBone-1.0.0.apk`, and on the
-[v1.0.0 release page](https://github.com/N4ZXI/ham-bone/releases/tag/v1.0.0).
+Download the signed APK: [HamBone-1.1.0.apk](https://github.com/N4ZXI/ham-bone/releases/download/v1.1.0/HamBone-1.1.0.apk)
+(7.6 MB). It is also in this repository at `dist/HamBone-1.1.0.apk`, and on the
+[v1.1.0 release page](https://github.com/N4ZXI/ham-bone/releases/tag/v1.1.0).
+Version 1.0.0 is still on its [own release](https://github.com/N4ZXI/ham-bone/releases/tag/v1.0.0).
 
 Android 8.0 (API 26) or later. The app works offline after the first start,
 because a starter copy of every pool and figure is inside the APK.
@@ -36,6 +37,15 @@ because a starter copy of every pool and figure is inside the APK.
   shows the correct answer after each question.
 - **Mock exam.** The same test the app would print, with no feedback and no
   scoring until you finish. Then it gives a pass / fail result and a review.
+- **Exam clock.** Choose 30, 60 or 90 minutes (or no clock) for the mock exam.
+  The test shows the time left on every question. At zero the test closes
+  itself, and questions with no answer count as wrong. The result shows the
+  time it took.
+- **History.** Every finished mock exam and every practice drill is saved for
+  that operator, with the date, test, seed, score and time. A summary shows
+  tests taken, passes, best and average score, and practice accuracy. Switch
+  operator (call sign or name) and you get that operator's own history. The
+  history is stored on the phone only, and you can clear it.
 - **Print.** Two separate print jobs, each page with a header that shows the
   date, seed, test and operator name / call:
   - the test booklet, with answer boxes (and marked answers for a completed
@@ -44,6 +54,18 @@ because a starter copy of every pool and figure is inside the APK.
     and the candidate's answer when the test is finished.
 - **Figures.** Diagrams come from the NCVEC pool files and are shown in the
   app and in the printed pages.
+
+## Exam clock and history
+
+The FCC sets no time limit for the written elements (47 CFR 97.503). The
+Volunteer Examiner team runs the session at its own pace, and most teams give
+about 30 minutes for each element. Ham Bone keeps a clock for the mock exam so
+you can practise under a limit. The default is 60 minutes. Practice drills have
+no clock.
+
+History is one list per operator, keyed by call sign, or by name when there is
+no call sign. It is stored on the phone in the app's private storage, capped at
+200 records per operator.
 
 ## Seed and reproducibility
 

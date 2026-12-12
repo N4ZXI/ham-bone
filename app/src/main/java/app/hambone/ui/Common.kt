@@ -34,6 +34,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.io.File
+import java.util.Locale
 
 @Composable
 fun PageColumn(content: @Composable ColumnScope.() -> Unit) {
@@ -139,6 +140,16 @@ fun FigureView(file: File?, modifier: Modifier = Modifier) {
             .background(Color.White)
             .padding(8.dp),
     )
+}
+
+/** "4:07" for 247 seconds, "1:02:03" when the hours pass. */
+fun clockText(seconds: Int): String {
+    val safe = seconds.coerceAtLeast(0)
+    val hours = safe / 3600
+    val minutes = (safe % 3600) / 60
+    val secs = safe % 60
+    return if (hours > 0) String.format(Locale.US, "%d:%02d:%02d", hours, minutes, secs)
+    else String.format(Locale.US, "%d:%02d", minutes, secs)
 }
 
 @Composable

@@ -91,13 +91,27 @@ class ExamGeneratorTest {
 
     @Test
     fun figureQuestionsPointAtAnInstalledFigure() {
-        val pool = pool("extra-2024-2028")
-        val used = pool.questions.mapNotNull { it.figure }.toSet()
-        assertEquals(10, used.size)
-        used.forEach { name ->
-            assertTrue("figure $name is not in the pool index", pool.figures.containsKey(name))
-            val file = File("src/main/assets/pools/" + pool.figures[name])
-            assertTrue("figure file $file is missing", file.exists())
+        val expected = mapOf(
+            "technician-2026-2030" to 3,
+            "general-2023-2027" to 1,
+            "extra-2024-2028" to 10,
+        )
+        expected.forEach { (id, count) ->
+            val pool = pool(id)
+            assertEquals("$id figure count", count, pool.figures.size)
+            val used = pool.questions.mapNotNull { it.figure }.toSet()
+            assertEquals("$id figures in use", count, used.size)
+            used.forEach { name ->
+                assertTrue("$id: figure $name is not in the pool index", pool.figures.containsKey(name))
+                val file = File("src/main/assets/pools/" + pool.figures[name])
+                assertTrue("$id: figure file $file is missing", file.exists())
+                assertTrue("$id: figure file $file is empty", file.length() > 1000)
+            }
+            // A question that names a figure must carry that figure.
+            val namesFigure = Regex("\\bFigures? [A-Z][0-9]?-[0-9]")
+            pool.questions.filter { namesFigure.containsMatchIn(it.question) }.forEach { q ->
+                assertTrue("${q.id} names a figure but has none", q.figure != null)
+            }
         }
     }
 }

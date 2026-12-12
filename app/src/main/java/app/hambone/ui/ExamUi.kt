@@ -27,7 +27,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -41,6 +43,7 @@ import app.hambone.data.Question
 import app.hambone.print.ExamPrinter
 import app.hambone.print.PaperKind
 import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.delay
 
 @Composable
 private fun AnswerOption(
@@ -196,13 +199,41 @@ fun ExamScreen(vm: AppViewModel) {
     var askFinish by remember { mutableStateOf(false) }
     val question = exam.questions.getOrNull(index) ?: return
     val chosen = exam.answers.getOrNull(index)
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+
+    // One tick a second. At zero the clock closes the test by itself.
+    LaunchedEffect(exam.startedAt, exam.limitSeconds, exam.finished) {
+        if (exam.finished) return@LaunchedEffect
+        while (true) {
+            val tick = System.currentTimeMillis()
+            now = tick
+            if (exam.hasLimit && exam.remainingSeconds(tick) <= 0) {
+                vm.finishExam(timedOut = true)
+                break
+            }
+            delay(1000)
+        }
+    }
 
     PageColumn {
         BackRow(
             title = "Mock exam · ${exam.licenseClass}",
             onBack = { askFinish = true },
             backLabel = "Leave",
-            trailing = { StatusChip("${exam.answered} / ${exam.total}", Amber) },
+            trailing = {
+                val left = exam.remainingSeconds(now)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    StatusChip("${exam.answered} / ${exam.total}", Amber)
+                    if (exam.hasLimit) {
+                        StatusChip(
+                            if (left <= 0) "Time up" else "${clockText(left)} left",
+                            if (left <= 300) Coral else Mint,
+                        )
+                    } else {
+                        StatusChip("No clock", Muted)
+                    }
+                }
+            },
         )
         Text(
             "Seed ${exam.seed}  ·  ${exam.poolName}  ·  no scoring until you finish",
@@ -304,6 +335,17 @@ fun ResultScreen(vm: AppViewModel) {
             KeyValueLine("Seed", exam.seed.toString())
             KeyValueLine("Pool", exam.poolName)
             KeyValueLine("Answered", "${exam.answered} of ${exam.total}")
+            if (exam.hasLimit) {
+                KeyValueLine("Time allowed", "${exam.limitSeconds / 60} minutes")
+            }
+            KeyValueLine("Time used", clockText(exam.usedSeconds()))
+            if (exam.timedOut) {
+                Text(
+                    "The clock ran out. The test closed itself and questions with no answer count as wrong.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Coral,
+                )
+            }
         }
 
         Button(

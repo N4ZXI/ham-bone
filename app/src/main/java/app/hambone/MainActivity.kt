@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.hambone.ui.ExamScreen
 import app.hambone.ui.HamBoneTheme
+import app.hambone.ui.HistoryScreen
 import app.hambone.ui.HomeScreen
 import app.hambone.ui.PoolsScreen
 import app.hambone.ui.PracticeScreen
@@ -48,6 +49,7 @@ fun HamBoneApp(vm: AppViewModel = viewModel()) {
             Route.PRACTICE -> PracticeScreen(vm)
             Route.EXAM -> ExamScreen(vm)
             Route.RESULT -> ResultScreen(vm)
+            Route.HISTORY -> HistoryScreen(vm)
         }
     }
 }

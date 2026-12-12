@@ -28,10 +28,17 @@ class ProfileStore(context: Context) {
         get() = prefs.getString(KEY_LAST_MESSAGE, "") ?: ""
         set(value) = prefs.edit().putString(KEY_LAST_MESSAGE, value).apply()
 
+    /** Minutes allowed for a mock exam. 0 means no clock. */
+    var examLimitMinutes: Int
+        get() = prefs.getInt(KEY_EXAM_LIMIT, DEFAULT_EXAM_LIMIT)
+        set(value) = prefs.edit().putInt(KEY_EXAM_LIMIT, value).apply()
+
     private companion object {
         const val KEY_PROFILE = "profile"
         const val KEY_LAST_CHECK = "last_pool_check"
         const val KEY_LAST_MESSAGE = "last_pool_message"
+        const val KEY_EXAM_LIMIT = "exam_limit_minutes"
+        const val DEFAULT_EXAM_LIMIT = 60
     }
 }
 
