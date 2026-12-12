@@ -11,10 +11,11 @@ the current NCVEC question pools, exactly the way a real exam is built:
 
 ## Download
 
-Download the signed APK: [HamBone-1.3.0.apk](https://github.com/N4ZXI/ham-bone/releases/download/v1.3.0/HamBone-1.3.0.apk)
-(7.6 MB). It is also in this repository at `dist/HamBone-1.3.0.apk`, and on the
-[v1.3.0 release page](https://github.com/N4ZXI/ham-bone/releases/tag/v1.3.0).
-Older versions are on their own releases: [1.2.0](https://github.com/N4ZXI/ham-bone/releases/tag/v1.2.0),
+Download the signed APK: [HamBone-1.4.0.apk](https://github.com/N4ZXI/ham-bone/releases/download/v1.4.0/HamBone-1.4.0.apk)
+(7.6 MB). It is also in this repository at `dist/HamBone-1.4.0.apk`, and on the
+[v1.4.0 release page](https://github.com/N4ZXI/ham-bone/releases/tag/v1.4.0).
+Older versions are on their own releases: [1.3.0](https://github.com/N4ZXI/ham-bone/releases/tag/v1.3.0),
+[1.2.0](https://github.com/N4ZXI/ham-bone/releases/tag/v1.2.0),
 [1.1.0](https://github.com/N4ZXI/ham-bone/releases/tag/v1.1.0),
 [1.0.0](https://github.com/N4ZXI/ham-bone/releases/tag/v1.0.0).
 
@@ -61,6 +62,11 @@ because a starter copy of every pool and figure is inside the APK.
 
   The key is laid out in two columns and always fits on one page, up to the 50
   answers of an Extra test. The type size shrinks to make it fit.
+
+  Each question stays whole: the question, its figure and its four answers are
+  never split over two pages. If the block does not fit in the space left, the
+  next page starts first. If a question is taller than a page, its figure is
+  made smaller so the question and the answers still share one page.
 - **Figures.** Diagrams come from the NCVEC pool files and are shown in the
   app and in the printed pages.
 

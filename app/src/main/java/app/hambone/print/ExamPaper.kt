@@ -170,6 +170,8 @@ class ExamPaper private constructor(
         private val contentWidth: Float = width - margin * 2
 
         private val pages = mutableListOf<Page>()
+        /** Shrinks a figure when a question would otherwise run past a page. */
+        private var figureScale = 1f
         private var isKeyPage = request.kind == PaperKind.ANSWER_KEY
         private var page = Page(isKeyPage)
         private var y = 0f
@@ -247,14 +249,15 @@ class ExamPaper private constructor(
             y += spaceAfter
         }
 
-        private fun figure(question: Question) {
-            val name = question.figure ?: return
-            val file = request.figures[name] ?: return
+        /** The file and the drawn size of a question figure, or null. */
+        private fun figureSize(question: Question): Pair<File, Pair<Float, Float>>? {
+            val name = question.figure ?: return null
+            val file = request.figures[name] ?: return null
             val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             runCatching { BitmapFactory.decodeFile(file.path, options) }
             val sourceWidth = options.outWidth
             val sourceHeight = options.outHeight
-            if (sourceWidth <= 0 || sourceHeight <= 0) return
+            if (sourceWidth <= 0 || sourceHeight <= 0) return null
             var drawWidth = contentWidth * 0.82f
             var drawHeight = drawWidth * sourceHeight / sourceWidth
             val maxHeight = 210f
@@ -262,10 +265,72 @@ class ExamPaper private constructor(
                 drawHeight = maxHeight
                 drawWidth = drawHeight * sourceWidth / sourceHeight
             }
+            return file to (drawWidth to drawHeight)
+        }
+
+        private fun figure(question: Question) {
+            val (file, size) = figureSize(question) ?: return
+            val drawWidth = size.first * figureScale
+            val drawHeight = size.second * figureScale
             ensure(drawHeight + 10f)
             val x = margin + (contentWidth - drawWidth) / 2f
             page.items += Item.Image(file, x, y, drawWidth, drawHeight)
             y += drawHeight + 6f
+        }
+
+        private fun answerHeight(prefix: String, text: String, size: Float, bold: Boolean): Float {
+            measure.typeface = Typeface.create("sans-serif", if (bold) Typeface.BOLD else Typeface.NORMAL)
+            measure.textSize = size
+            val indent = measure.measureText(prefix)
+            val lines = wrap(text, size, bold, contentWidth - indent).size
+            return lines * size * 1.3f + 1f
+        }
+
+        /** Height of one whole question: number, text, figure and four answers. */
+        private fun questionHeight(question: Question, index: Int, scale: Float = 1f): Float {
+            var total = 10.5f * 1.3f + 1f
+            total += wrap(question.question, 10.5f, false, contentWidth).size * 10.5f * 1.3f + 3f
+            figureSize(question)?.let { (_, size) -> total += size.second * scale + 6f }
+            question.answers.forEachIndexed { choiceIndex, answer ->
+                val letter = ('A'.code + choiceIndex).toChar()
+                val bold = request.finished && request.answers.getOrNull(index) == choiceIndex
+                total += answerHeight("[   ]  $letter.  ", answer, 10f, bold)
+            }
+            return total + 7f
+        }
+
+        /**
+         * Keep a question, its figure and its four answers on one page. If the
+         * whole block does not fit in the space left, start a new page first.
+         * A block taller than a full page cannot fit anywhere, so it starts at
+         * the top of a fresh page and flows from there.
+         */
+        private fun keepQuestionTogether(question: Question, index: Int) {
+            val fullPage = bottomLimit() - headerSpace
+            figureScale = 1f
+            val block = questionHeight(question, index)
+            if (block <= fullPage) {
+                if (y + block > bottomLimit()) newPage()
+                return
+            }
+            // The question is taller than a page. Shrink its figure so the
+            // question and its answers still share one page.
+            val figureHeight = figureSize(question)?.second?.second ?: 0f
+            if (figureHeight > 0f) {
+                val withoutFigure = block - figureHeight
+                val room = fullPage - withoutFigure
+                if (room > 0f) {
+                    val scale = (room / figureHeight).coerceIn(0.3f, 1f)
+                    val shrunk = questionHeight(question, index, scale)
+                    if (shrunk <= fullPage) {
+                        figureScale = scale
+                        if (y + shrunk > bottomLimit()) newPage()
+                        return
+                    }
+                }
+            }
+            figureScale = 1f
+            if (y > headerSpace + 0.5f) newPage()
         }
 
         private fun headerLines(subject: String): List<String> {
@@ -367,7 +432,7 @@ class ExamPaper private constructor(
             rule(spaceBefore = 0f, spaceAfter = 8f)
 
             request.questions.forEachIndexed { index, question ->
-                ensure(56f)
+                keepQuestionTogether(question, index)
                 write("${index + 1}.  ${question.id}", 10.5f, bold = true, spaceAfter = 1f)
                 write(question.question, 10.5f, spaceAfter = 3f)
                 figure(question)
