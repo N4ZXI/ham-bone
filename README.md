@@ -11,10 +11,11 @@ the current NCVEC question pools, exactly the way a real exam is built:
 
 ## Download
 
-Download the signed APK: [HamBone-1.6.0.apk](https://github.com/N4ZXI/ham-bone/releases/download/v1.6.0/HamBone-1.6.0.apk)
-(7.6 MB). It is also in this repository at `dist/HamBone-1.6.0.apk`, and on the
-[v1.6.0 release page](https://github.com/N4ZXI/ham-bone/releases/tag/v1.6.0).
-Older versions are on their own releases: [1.5.0](https://github.com/N4ZXI/ham-bone/releases/tag/v1.5.0),
+Download the signed APK: [HamBone-1.6.1.apk](https://github.com/N4ZXI/ham-bone/releases/download/v1.6.1/HamBone-1.6.1.apk)
+(7.6 MB). It is also in this repository at `dist/HamBone-1.6.1.apk`, and on the
+[v1.6.1 release page](https://github.com/N4ZXI/ham-bone/releases/tag/v1.6.1).
+Older versions are on their own releases: [1.6.0](https://github.com/N4ZXI/ham-bone/releases/tag/v1.6.0),
+[1.5.0](https://github.com/N4ZXI/ham-bone/releases/tag/v1.5.0),
 [1.4.0](https://github.com/N4ZXI/ham-bone/releases/tag/v1.4.0),
 [1.3.0](https://github.com/N4ZXI/ham-bone/releases/tag/v1.3.0),
 [1.2.0](https://github.com/N4ZXI/ham-bone/releases/tag/v1.2.0),
@@ -62,10 +63,9 @@ because a starter copy of every pool and figure is inside the APK.
   full name (from the FCC record when the typed name is short), the call sign
   with its class and date (a licence that expired less than two years ago is
   marked as still renewable), the date, the test and pool, the seed, the pass
-  mark, the time allowed, and the rules for the candidate (including "do not
-  start until the Volunteer Examiner tells you"). The bottom left of the cover
-  has three Volunteer Examiner signature lines, each with an ID line, plus the
-  candidate signature and start and finish times. One blank sheet for scratch
+  mark, the time allowed, and the rules for the   candidate (including "do not start until the Volunteer Examiner tells you"). The foot of the cover
+  has the candidate signature and start and finish times, and the bottom left
+  has three Volunteer Examiner signature lines, each with a VE ID line. One blank sheet for scratch
   work follows the cover, then the booklet.
 
   A blank test prints as one job: the cover, the blank sheet, the booklet, then

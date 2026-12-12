@@ -56,7 +56,13 @@ private sealed interface Item {
     ) : Item
 
     data class Image(val file: File, val x: Float, val y: Float, val width: Float, val height: Float) : Item
-    data class Rule(val x0: Float, val x1: Float, val y: Float, val width: Float = 0.6f) : Item
+    data class Rule(
+        val x0: Float,
+        val x1: Float,
+        val y: Float,
+        val width: Float = 0.6f,
+        val color: Int = Color.LTGRAY,
+    ) : Item
     data class Rect(val x: Float, val y: Float, val width: Float, val height: Float, val stroke: Float = 0.8f) : Item
 }
 
@@ -147,7 +153,7 @@ class ExamPaper private constructor(
                     }
                 }
                 is Item.Rule -> {
-                    val paint = Paint().apply { color = Color.LTGRAY; strokeWidth = item.width }
+                    val paint = Paint().apply { color = item.color; strokeWidth = item.width }
                     canvas.drawLine(item.x0, item.y, item.x1, item.y, paint)
                 }
                 is Item.Rect -> {
@@ -347,11 +353,12 @@ class ExamPaper private constructor(
         }
 
         private fun headerLines(subject: String): List<String> {
-            val applicant = if (request.profile.name.isBlank() && request.profile.call.isBlank()) {
-                "Applicant: ______________________________"
-            } else {
-                val call = if (request.profile.call.isBlank()) "" else "  ${request.profile.call}"
-                "Applicant: ${request.profile.name}$call"
+            val name = applicantName()
+            val call = request.profile.call.trim()
+            val applicant = when {
+                name.startsWith("___") -> "Applicant: ______________________________"
+                call.isBlank() -> "Applicant: $name"
+                else -> "Applicant: $name  $call"
             }
             return listOf(
                 "Test: ${request.licenseClass} Class (${request.poolName})  |  Subject: $subject",
@@ -481,20 +488,17 @@ class ExamPaper private constructor(
         }
 
         /** Three Volunteer Examiners sign at the bottom left of the cover. */
-        private fun examinerBlock() {
-            val blockHeight = 92f
-            val top = maxOf(y + 16f, bottomLimit() - blockHeight)
-            val lineEnd = margin + contentWidth * 0.58f
+        private fun examinerBlock(top: Float) {
+            val lineEnd = margin + contentWidth * 0.64f
             page.items += Item.Text(margin, top + 9f, "VOLUNTEER EXAMINERS", 9f, bold = true, color = Color.DKGRAY)
-            page.items += Item.Rule(margin, lineEnd, top + 13f, 0.6f)
+            page.items += Item.Rule(margin, lineEnd, top + 13f, 0.7f, Color.BLACK)
             for (index in 1..3) {
                 val base = top + 31f + (index - 1) * 21f
                 page.items += Item.Text(margin, base, "VE $index", 9.5f, bold = true)
-                page.items += Item.Rule(margin + 32f, lineEnd - 74f, base + 2f, 0.5f)
-                page.items += Item.Text(lineEnd - 70f, base, "ID", 8.5f, color = Color.DKGRAY)
-                page.items += Item.Rule(lineEnd - 56f, lineEnd, base + 2f, 0.5f)
+                page.items += Item.Rule(margin + 32f, lineEnd - 96f, base + 2f, 0.7f, Color.BLACK)
+                page.items += Item.Text(lineEnd - 92f, base, "VE ID", 8.5f, color = Color.DKGRAY)
+                page.items += Item.Rule(lineEnd - 66f, lineEnd, base + 2f, 0.7f, Color.BLACK)
             }
-            y = top + blockHeight
         }
 
         /** Front cover: who sits the test, when, which test, and the rules. */
@@ -538,11 +542,23 @@ class ExamPaper private constructor(
                 write("${index + 1}.  $rule", 10f, spaceAfter = 4f)
             }
 
-            y += 10f
-            write("Candidate signature:  ______________________________", 10f, spaceAfter = 6f)
-            write("Start time:  __________        Finish time:  __________", 10f, spaceAfter = 4f)
-
-            examinerBlock()
+            // Signature lines sit right above the examiner block, both at the foot of the page.
+            val blockHeight = 92f
+            val veTop = maxOf(y + 62f, bottomLimit() - blockHeight)
+            page.items += Item.Text(
+                margin,
+                veTop - 42f,
+                "Candidate signature:  ______________________________",
+                10f,
+            )
+            page.items += Item.Text(
+                margin,
+                veTop - 22f,
+                "Start time:  __________        Finish time:  __________",
+                10f,
+            )
+            examinerBlock(veTop)
+            y = veTop + blockHeight
         }
 
         /** A blank sheet for scratch work, then the test starts on its own page. */
