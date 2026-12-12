@@ -46,6 +46,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.hambone.AppViewModel
+import app.hambone.BuildConfig
 import app.hambone.data.PoolDates
 import app.hambone.data.PoolSummary
 import app.hambone.data.fullNameFromFcc
@@ -67,19 +68,33 @@ fun WelcomeScreen(vm: AppViewModel) {
         verticalArrangement = Arrangement.Center,
     ) {
         Spacer(Modifier.height(28.dp))
+        NoticeBar(vm.notice) { vm.dismissNotice() }
         Box(
             modifier = Modifier
                 .size(118.dp)
                 .background(MaterialTheme.colorScheme.surface, CircleShape)
-                .border(2.dp, Amber.copy(alpha = 0.7f), CircleShape),
+                .border(2.dp, Amber.copy(alpha = 0.7f), CircleShape)
+                .clickable { vm.checkForUpdate() },
             contentAlignment = Alignment.Center,
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("HB", fontSize = 36.sp, fontWeight = FontWeight.Black, color = Amber)
-                Text("88", fontSize = 12.sp, color = Mint)
+            if (vm.updateBusy) {
+                CircularProgressIndicator(modifier = Modifier.size(34.dp), color = Amber)
+            } else {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("HB", fontSize = 36.sp, fontWeight = FontWeight.Black, color = Amber)
+                    Text("v" + BuildConfig.VERSION_NAME, fontSize = 11.sp, color = Mint)
+                }
             }
         }
-        Spacer(Modifier.height(22.dp))
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = "Tap the logo to download the newest version and install it.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            fontSize = 11.sp,
+        )
+        Spacer(Modifier.height(16.dp))
         Text(
             text = "HAM BONE",
             style = MaterialTheme.typography.displayLarge,
@@ -132,6 +147,14 @@ fun WelcomeScreen(vm: AppViewModel) {
                 "Volunteer Examiner Coordinators.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            fontSize = 12.sp,
+        )
+        Spacer(Modifier.height(14.dp))
+        Text(
+            text = "Ham Bone version " + BuildConfig.VERSION_NAME,
+            style = MaterialTheme.typography.bodyMedium,
+            color = Amber.copy(alpha = 0.85f),
             textAlign = TextAlign.Center,
             fontSize = 12.sp,
         )

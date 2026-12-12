@@ -11,10 +11,11 @@ the current NCVEC question pools, exactly the way a real exam is built:
 
 ## Download
 
-Download the signed APK: [HamBone-1.6.1.apk](https://github.com/N4ZXI/ham-bone/releases/download/v1.6.1/HamBone-1.6.1.apk)
-(7.6 MB). It is also in this repository at `dist/HamBone-1.6.1.apk`, and on the
-[v1.6.1 release page](https://github.com/N4ZXI/ham-bone/releases/tag/v1.6.1).
-Older versions are on their own releases: [1.6.0](https://github.com/N4ZXI/ham-bone/releases/tag/v1.6.0),
+Download the signed APK: [HamBone-1.6.2.apk](https://github.com/N4ZXI/ham-bone/releases/download/v1.6.2/HamBone-1.6.2.apk)
+(7.6 MB). It is also in this repository at `dist/HamBone-1.6.2.apk`, and on the
+[v1.6.2 release page](https://github.com/N4ZXI/ham-bone/releases/tag/v1.6.2).
+Older versions are on their own releases: [1.6.1](https://github.com/N4ZXI/ham-bone/releases/tag/v1.6.1),
+[1.6.0](https://github.com/N4ZXI/ham-bone/releases/tag/v1.6.0),
 [1.5.0](https://github.com/N4ZXI/ham-bone/releases/tag/v1.5.0),
 [1.4.0](https://github.com/N4ZXI/ham-bone/releases/tag/v1.4.0),
 [1.3.0](https://github.com/N4ZXI/ham-bone/releases/tag/v1.3.0),
@@ -24,6 +25,14 @@ Older versions are on their own releases: [1.6.0](https://github.com/N4ZXI/ham-b
 
 Android 8.0 (API 26) or later. The app works offline after the first start,
 because a starter copy of every pool and figure is inside the APK.
+
+## Updates
+
+The start screen shows the version number under the logo. Tap the logo to
+check GitHub for a newer release. If there is one, the app downloads the APK
+and opens the Android installer. Android asks once for permission to install
+unknown apps for Ham Bone; allow it, then tap Install. If the release is not
+newer than the installed version, the app says so and downloads nothing.
 
 ## What the app does
 

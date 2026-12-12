@@ -18,6 +18,7 @@ import app.hambone.data.PoolSummary
 import app.hambone.data.PracticeSession
 import app.hambone.data.Profile
 import app.hambone.data.ProfileStore
+import app.hambone.data.Updater
 import app.hambone.print.PaperKind
 import app.hambone.print.PrintRequest
 import kotlinx.coroutines.launch
@@ -49,6 +50,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     var lookupBusy by mutableStateOf(false)
         private set
     var notice by mutableStateOf<String?>(null)
+        private set
+    var updateBusy by mutableStateOf(false)
         private set
     var lastChecked by mutableStateOf(store.lastPoolCheck)
         private set
@@ -130,6 +133,47 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun dismissNotice() {
         notice = null
+    }
+
+    /**
+     * Looks for a newer release on GitHub, downloads it and opens the installer.
+     * This runs from the logo on the welcome screen.
+     */
+    fun checkForUpdate() {
+        if (updateBusy) return
+        viewModelScope.launch {
+            updateBusy = true
+            notice = "Checking for the newest version…"
+            val release = Updater.latest()
+            if (release == null) {
+                updateBusy = false
+                notice = "Cannot reach the update server. Check the internet connection."
+                return@launch
+            }
+            val order = Updater.compareVersions(release.version, BuildConfig.VERSION_NAME)
+            if (order <= 0) {
+                updateBusy = false
+                notice = if (order == 0) {
+                    "You have the newest version, ${BuildConfig.VERSION_NAME}."
+                } else {
+                    "You have version ${BuildConfig.VERSION_NAME}. The newest release is " +
+                        "${release.version}."
+                }
+                return@launch
+            }
+            notice = "Downloading version ${release.version}…"
+            val file = Updater.download(getApplication(), release)
+            updateBusy = false
+            if (file == null) {
+                notice = "The download failed. Try again."
+                return@launch
+            }
+            notice = if (Updater.install(getApplication(), file)) {
+                "Version ${release.version} is downloaded. Follow the prompt to install it."
+            } else {
+                "Cannot open the installer. Allow Ham Bone to install unknown apps in Settings."
+            }
+        }
     }
 
     fun saveProfile(updated: Profile) {
