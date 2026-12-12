@@ -55,7 +55,7 @@ private sealed interface Item {
     data class Rule(val x0: Float, val x1: Float, val y: Float, val width: Float = 0.6f) : Item
 }
 
-private class Page(val items: MutableList<Item> = mutableListOf())
+private class Page(val isKey: Boolean = false, val items: MutableList<Item> = mutableListOf())
 
 /**
  * A fully laid out print job: header and footer on every page, then the
@@ -68,6 +68,8 @@ class ExamPaper private constructor(
     private val margin: Float,
     private val headerLines: List<String>,
     private val footerLines: List<String>,
+    private val keyHeaderLines: List<String>,
+    private val keyFooterLines: List<String>,
     private val seed: Long,
     private val pages: List<Page>,
 ) {
@@ -103,8 +105,12 @@ class ExamPaper private constructor(
         val labelWidth = text.measureText(pageLabel)
         canvas.drawText(pageLabel, width - margin - labelWidth, y, text)
 
+        // The answer key pages carry their own subject line, even when they
+        // are printed inside the test job.
+        val lines = if (page.isKey) keyHeaderLines else headerLines
+        val foot = if (page.isKey) keyFooterLines else footerLines
         var lineY = y + 24f
-        for (line in headerLines) {
+        for (line in lines) {
             canvas.drawText(line, margin, lineY, grey)
             lineY += 11f
         }
@@ -145,7 +151,7 @@ class ExamPaper private constructor(
         val footerY = height - margin + 18f
         canvas.drawLine(margin, footerY - 12f, width - margin, footerY - 12f, rule)
         grey.textSize = 8.5f
-        canvas.drawText(footerLines.joinToString("   |   "), margin, footerY, grey)
+        canvas.drawText(foot.joinToString("   |   "), margin, footerY, grey)
         val right = "Seed $seed"
         val rightWidth = grey.measureText(right)
         canvas.drawText(right, width - margin - rightWidth, footerY, grey)
@@ -164,7 +170,8 @@ class ExamPaper private constructor(
         private val contentWidth: Float = width - margin * 2
 
         private val pages = mutableListOf<Page>()
-        private var page = Page()
+        private var isKeyPage = request.kind == PaperKind.ANSWER_KEY
+        private var page = Page(isKeyPage)
         private var y = 0f
         private val measure = Paint(Paint.ANTI_ALIAS_FLAG)
 
@@ -178,7 +185,7 @@ class ExamPaper private constructor(
         }
 
         private fun newPage() {
-            page = Page()
+            page = Page(isKeyPage)
             pages += page
             y = headerSpace
         }
@@ -261,30 +268,60 @@ class ExamPaper private constructor(
             y += drawHeight + 6f
         }
 
-        private fun headerLines(): List<String> {
+        private fun headerLines(subject: String): List<String> {
             val applicant = if (request.profile.name.isBlank() && request.profile.call.isBlank()) {
                 "Applicant: ______________________________"
             } else {
                 val call = if (request.profile.call.isBlank()) "" else "  ${request.profile.call}"
                 "Applicant: ${request.profile.name}$call"
             }
-            val kind = when {
-                request.kind == PaperKind.ANSWER_KEY -> "INSTRUCTOR ANSWER KEY"
-                request.finished -> "COMPLETED TEST"
-                else -> "TEST BOOKLET"
-            }
             return listOf(
-                "Test: ${request.licenseClass} Class (${request.poolName})  |  Subject: $kind",
+                "Test: ${request.licenseClass} Class (${request.poolName})  |  Subject: $subject",
                 "Seed: ${request.seed}  |  Date: $dateText  |  ${request.questions.size} questions, ${request.passingScore} correct to pass",
                 applicant,
             )
         }
 
-        private fun footerLines(): List<String> =
-            listOf("Ham Bone", "${request.licenseClass} Class", if (request.kind == PaperKind.ANSWER_KEY) "Answer key" else "Seed ${request.seed}")
+        private fun subjectFor(isKey: Boolean): String = when {
+            isKey || request.kind == PaperKind.ANSWER_KEY -> "INSTRUCTOR ANSWER KEY"
+            request.finished -> "COMPLETED TEST"
+            else -> "TEST BOOKLET"
+        }
+
+        private fun footerLines(isKey: Boolean): List<String> =
+            listOf("Ham Bone", "${request.licenseClass} Class", if (isKey || request.kind == PaperKind.ANSWER_KEY) "Answer key" else "Seed ${request.seed}")
+
+        /** A page with one centred line, used to separate the test from the key. */
+        private fun blankPage() {
+            newPage()
+            val note = "This page intentionally left blank"
+            measure.typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            measure.textSize = 14f
+            val noteWidth = measure.measureText(note)
+            page.items += Item.Text(
+                x = margin + (contentWidth - noteWidth) / 2f,
+                y = height / 2f,
+                text = note,
+                size = 14f,
+                bold = true,
+                color = Color.DKGRAY,
+            )
+        }
 
         fun build(): ExamPaper {
-            if (request.kind == PaperKind.ANSWER_KEY) answerKey() else booklet()
+            if (request.kind == PaperKind.ANSWER_KEY) {
+                answerKey()
+            } else {
+                booklet()
+                // A blank test carries its own answer key for the instructor,
+                // after a page that separates the two parts.
+                if (!request.finished) {
+                    blankPage()
+                    isKeyPage = true
+                    newPage()
+                    answerKey()
+                }
+            }
             if (page.items.isEmpty()) {
                 write("No questions.", 11f)
             }
@@ -293,8 +330,10 @@ class ExamPaper private constructor(
                 width = width,
                 height = height,
                 margin = margin,
-                headerLines = headerLines(),
-                footerLines = footerLines(),
+                headerLines = headerLines(subjectFor(false)),
+                footerLines = footerLines(false),
+                keyHeaderLines = headerLines(subjectFor(true)),
+                keyFooterLines = footerLines(true),
                 seed = request.seed,
                 pages = pages,
             )
@@ -319,7 +358,8 @@ class ExamPaper private constructor(
             } else {
                 write(
                     "Do not write in the margins. Mark one answer for each question. " +
-                        "A teacher's answer key with the same seed is printed separately.",
+                        "The instructor answer key for this same seed follows after the " +
+                        "blank page at the end of this booklet.",
                     10f,
                     spaceAfter = 4f,
                 )

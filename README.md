@@ -52,6 +52,10 @@ because a starter copy of every pool and figure is inside the APK.
     test);
   - the instructor answer key, with the correct letter, the full answer text,
     and the candidate's answer when the test is finished.
+
+  A blank test prints as one job: the booklet, then a page that says "This page
+  intentionally left blank", then the instructor answer key. The key pages have
+  their own header and footer, so they are never mistaken for test pages.
 - **Figures.** Diagrams come from the NCVEC pool files and are shown in the
   app and in the printed pages.
 
