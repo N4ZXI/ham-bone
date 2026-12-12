@@ -11,10 +11,11 @@ the current NCVEC question pools, exactly the way a real exam is built:
 
 ## Download
 
-Download the signed APK: [HamBone-1.2.0.apk](https://github.com/N4ZXI/ham-bone/releases/download/v1.2.0/HamBone-1.2.0.apk)
-(7.6 MB). It is also in this repository at `dist/HamBone-1.2.0.apk`, and on the
-[v1.2.0 release page](https://github.com/N4ZXI/ham-bone/releases/tag/v1.2.0).
-Older versions are on their own releases: [1.1.0](https://github.com/N4ZXI/ham-bone/releases/tag/v1.1.0),
+Download the signed APK: [HamBone-1.3.0.apk](https://github.com/N4ZXI/ham-bone/releases/download/v1.3.0/HamBone-1.3.0.apk)
+(7.6 MB). It is also in this repository at `dist/HamBone-1.3.0.apk`, and on the
+[v1.3.0 release page](https://github.com/N4ZXI/ham-bone/releases/tag/v1.3.0).
+Older versions are on their own releases: [1.2.0](https://github.com/N4ZXI/ham-bone/releases/tag/v1.2.0),
+[1.1.0](https://github.com/N4ZXI/ham-bone/releases/tag/v1.1.0),
 [1.0.0](https://github.com/N4ZXI/ham-bone/releases/tag/v1.0.0).
 
 Android 8.0 (API 26) or later. The app works offline after the first start,
@@ -57,6 +58,9 @@ because a starter copy of every pool and figure is inside the APK.
   A blank test prints as one job: the booklet, then a page that says "This page
   intentionally left blank", then the instructor answer key. The key pages have
   their own header and footer, so they are never mistaken for test pages.
+
+  The key is laid out in two columns and always fits on one page, up to the 50
+  answers of an Extra test. The type size shrinks to make it fit.
 - **Figures.** Diagrams come from the NCVEC pool files and are shown in the
   app and in the printed pages.
 

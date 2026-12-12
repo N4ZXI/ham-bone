@@ -421,76 +421,101 @@ class ExamPaper private constructor(
                     spaceAfter = 4f,
                 )
             }
+            write(
+                "Key: A-D is the correct answer. The whole key is on this page. " +
+                    "Seed ${request.seed}, printed $dateText.",
+                8.5f,
+                color = Color.DKGRAY,
+                spaceAfter = 2f,
+            )
             rule(spaceBefore = 0f, spaceAfter = 6f)
 
-            val columns = keyColumns()
-            headerRow(columns)
-            request.questions.forEachIndexed { index, question ->
-                val chosen = request.answers.getOrNull(index)
-                val key = letterFor(question.correct)
-                val cells = mutableListOf(
-                    "${index + 1}",
-                    question.id,
-                    key.toString(),
-                )
-                if (request.finished) {
-                    cells += when {
-                        chosen == null -> "-"
-                        chosen == question.correct -> "${letterFor(chosen)} OK"
-                        else -> "${letterFor(chosen)} X"
-                    }
-                }
-                cells += question.answers.getOrElse(question.correct) { "" }
-                dataRow(columns, cells)
-            }
-            y += 4f
-            write("Key: A-D is the correct answer. OK = correct, X = wrong. Seed ${request.seed}, printed $dateText.", 8.5f, color = Color.DKGRAY)
+            keyTable(top = y)
         }
 
         private fun letterFor(index: Int): Char = ('A'.code + index).toChar()
 
-        private fun keyColumns(): List<Float> {
-            val widths = if (request.finished) {
-                listOf(0f, 26f, 62f, 96f, 150f)
-            } else {
-                listOf(0f, 26f, 62f, 100f)
-            }
-            return widths
+        /** One entry of the key: number, ID, correct letter, then the answer text. */
+        private class KeyRow(val head: String, val answer: List<String>, val size: Float) {
+            val height: Float get() = size * 1.25f + answer.size * size * 1.15f + 2.5f
         }
 
-        private fun headerRow(columns: List<Float>) {
-            ensure(18f)
-            val labels = if (request.finished) {
-                listOf("No.", "ID", "Key", "Candidate", "Correct answer")
-            } else {
-                listOf("No.", "ID", "Key", "Correct answer")
+        private fun keyRows(size: Float, columnWidth: Float): List<KeyRow> =
+            request.questions.mapIndexed { index, question ->
+                val head = buildString {
+                    append(index + 1).append(".  ").append(question.id).append("   ")
+                    append(letterFor(question.correct))
+                    if (request.finished) {
+                        val chosen = request.answers.getOrNull(index)
+                        append("   you: ")
+                        append(if (chosen == null) "-" else letterFor(chosen).toString())
+                    }
+                }
+                val answer = wrap(
+                    question.answers.getOrElse(question.correct) { "" },
+                    size,
+                    false,
+                    columnWidth,
+                )
+                KeyRow(head, answer, size)
             }
-            labels.forEachIndexed { i, label ->
-                val x = margin + columns[i]
-                page.items += Item.Text(x, y + 9f, label, 9f, bold = true)
-            }
-            y += 13f
-            page.items += Item.Rule(margin, width - margin, y, 0.6f)
-            y += 6f
-        }
 
-        private fun dataRow(columns: List<Float>, cells: List<String>) {
-            val answerX = columns.last()
-            val answerWidth = contentWidth - answerX
-            measure.typeface = Typeface.create("sans-serif", Typeface.NORMAL)
-            measure.textSize = 9.5f
-            val answerLines = wrap(cells.last(), 9.5f, false, answerWidth)
-            val rowHeight = maxOf(answerLines.size * 12.2f, 13f)
-            ensure(rowHeight + 2f)
-            val top = y
-            for (i in 0 until cells.size - 1) {
-                page.items += Item.Text(margin + columns[i], top + 9.5f, cells[i], 9.5f)
+        /**
+         * Lay the key out in two columns, so that a 50 question key fits on one
+         * page. The type shrinks until it fits. If even the smallest size does
+         * not fit, the key carries on at the top of the next page instead of
+         * running off the bottom.
+         */
+        private fun keyTable(top: Float) {
+            val gap = 14f
+            val columnWidth = (contentWidth - gap) / 2f
+            val available = bottomLimit() - top
+
+            var size = 0f
+            var rows: List<KeyRow> = emptyList()
+            for (candidate in listOf(8f, 7.5f, 7f, 6.5f, 6f, 5.5f)) {
+                val laid = keyRows(candidate, columnWidth)
+                val perColumn = (laid.size + 1) / 2
+                val tallest = maxOf(
+                    laid.take(perColumn).sumOf { it.height.toDouble() }.toFloat(),
+                    laid.drop(perColumn).sumOf { it.height.toDouble() }.toFloat(),
+                )
+                if (tallest <= available) {
+                    size = candidate
+                    rows = laid
+                    break
+                }
             }
-            answerLines.forEachIndexed { i, line ->
-                page.items += Item.Text(margin + answerX, top + 9.5f + i * 12.2f, line, 9.5f)
+            if (size == 0f) {
+                size = 5.5f
+                rows = keyRows(size, columnWidth)
             }
-            y = top + rowHeight + 5f
-            page.items += Item.Rule(margin, width - margin, y - 2f, 0.35f)
+
+            val bottom = bottomLimit()
+            var column = 0
+            var columnTop = top
+            var x = margin
+            var rowY = top
+            for (row in rows) {
+                if (rowY + row.height > bottom) {
+                    column++
+                    if (column > 1) {
+                        newPage()
+                        column = 0
+                        columnTop = headerSpace
+                    }
+                    rowY = columnTop
+                    x = margin + column * (columnWidth + gap)
+                }
+                page.items += Item.Text(x, rowY + size, row.head, size, bold = true)
+                var lineY = rowY + size * 1.25f
+                for (line in row.answer) {
+                    page.items += Item.Text(x, lineY + size, line, size)
+                    lineY += size * 1.15f
+                }
+                rowY += row.height
+            }
+            y = rowY
         }
     }
 }
