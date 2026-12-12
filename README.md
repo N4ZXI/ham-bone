@@ -11,10 +11,11 @@ the current NCVEC question pools, exactly the way a real exam is built:
 
 ## Download
 
-Download the signed APK: [HamBone-1.5.0.apk](https://github.com/N4ZXI/ham-bone/releases/download/v1.5.0/HamBone-1.5.0.apk)
-(7.6 MB). It is also in this repository at `dist/HamBone-1.5.0.apk`, and on the
-[v1.5.0 release page](https://github.com/N4ZXI/ham-bone/releases/tag/v1.5.0).
-Older versions are on their own releases: [1.4.0](https://github.com/N4ZXI/ham-bone/releases/tag/v1.4.0),
+Download the signed APK: [HamBone-1.6.0.apk](https://github.com/N4ZXI/ham-bone/releases/download/v1.6.0/HamBone-1.6.0.apk)
+(7.6 MB). It is also in this repository at `dist/HamBone-1.6.0.apk`, and on the
+[v1.6.0 release page](https://github.com/N4ZXI/ham-bone/releases/tag/v1.6.0).
+Older versions are on their own releases: [1.5.0](https://github.com/N4ZXI/ham-bone/releases/tag/v1.5.0),
+[1.4.0](https://github.com/N4ZXI/ham-bone/releases/tag/v1.4.0),
 [1.3.0](https://github.com/N4ZXI/ham-bone/releases/tag/v1.3.0),
 [1.2.0](https://github.com/N4ZXI/ham-bone/releases/tag/v1.2.0),
 [1.1.0](https://github.com/N4ZXI/ham-bone/releases/tag/v1.1.0),
@@ -57,11 +58,15 @@ because a starter copy of every pool and figure is inside the APK.
   - the instructor answer key, with the correct letter, the full answer text,
     and the candidate's answer when the test is finished.
 
-  A test prints with a cover sheet first: applicant, call sign, date, the test
-  and pool, the seed, the pass mark, the time allowed, the rules for the
-  candidate (including "do not start until the Volunteer Examiner tells you"),
-  and signature and time lines. One blank sheet for scratch work follows the
-  cover, then the booklet.
+  A test prints with a cover sheet first, laid out as a form: the applicant's
+  full name (from the FCC record when the typed name is short), the call sign
+  with its class and date (a licence that expired less than two years ago is
+  marked as still renewable), the date, the test and pool, the seed, the pass
+  mark, the time allowed, and the rules for the candidate (including "do not
+  start until the Volunteer Examiner tells you"). The bottom left of the cover
+  has three Volunteer Examiner signature lines, each with an ID line, plus the
+  candidate signature and start and finish times. One blank sheet for scratch
+  work follows the cover, then the booklet.
 
   A blank test prints as one job: the cover, the blank sheet, the booklet, then
   a page that says "This page intentionally left blank", then the instructor

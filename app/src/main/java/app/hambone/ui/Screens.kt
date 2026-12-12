@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.sp
 import app.hambone.AppViewModel
 import app.hambone.data.PoolDates
 import app.hambone.data.PoolSummary
+import app.hambone.data.fullNameFromFcc
 import app.hambone.data.Profile
 import app.hambone.print.ExamPrinter
 import app.hambone.print.PaperKind
@@ -148,10 +149,7 @@ fun SetupScreen(vm: AppViewModel) {
     LaunchedEffect(profile.lookupAt, profile.call) {
         if (profile.call.isNotBlank()) call = profile.call
         if (name.isBlank() && profile.licenseeName.isNotBlank()) {
-            name = profile.licenseeName.split(",").firstOrNull()?.trim()
-                ?.lowercase()?.split(" ")?.joinToString(" ") { word ->
-                    word.replaceFirstChar { it.uppercase() }
-                }.orEmpty()
+            name = fullNameFromFcc(profile.licenseeName)
         }
     }
 
@@ -218,9 +216,7 @@ fun SetupScreen(vm: AppViewModel) {
                 }
                 if (profile.licenseeName.isNotBlank()) {
                     TextButton(onClick = {
-                        name = profile.licenseeName.split(",").firstOrNull()?.trim()
-                            ?.lowercase()?.split(" ")?.joinToString(" ") { it.replaceFirstChar { c -> c.uppercase() } }
-                            .orEmpty()
+                        name = fullNameFromFcc(profile.licenseeName)
                     }) { Text("Use this name") }
                 }
             }

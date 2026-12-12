@@ -1,6 +1,34 @@
 package app.hambone.data
 
 import kotlinx.serialization.Serializable
+import java.util.Locale
+
+/**
+ * The FCC prints a licence holder as "LAST, FIRST MIDDLE". Turn that into
+ * "First Middle Last" for the printed pages. Any other shape is returned as
+ * it was typed.
+ */
+fun fullNameFromFcc(raw: String): String {
+    val parts = raw.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+    if (parts.isEmpty()) return ""
+    val ordered = if (parts.size >= 2) listOf(parts[1], parts[0]) + parts.drop(2) else parts
+    return ordered.joinToString(" ")
+        .split(Regex("\\s+"))
+        .filter { it.isNotEmpty() }
+        .joinToString(" ") { titleWord(it) }
+}
+
+/** "O'BRIEN" -> "O'Brien", "MC-DONALD" -> "Mc-Donald", "JOHN" -> "John". */
+private fun titleWord(word: String): String {
+    val lower = word.lowercase(Locale.US)
+    val out = StringBuilder(lower.length)
+    var upperNext = true
+    for (ch in lower) {
+        out.append(if (upperNext) ch.uppercaseChar() else ch)
+        upperNext = ch == '\'' || ch == '-' || ch == '.'
+    }
+    return out.toString()
+}
 
 /** index.json in the question pool repository. */
 @Serializable

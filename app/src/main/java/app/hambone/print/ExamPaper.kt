@@ -17,8 +17,10 @@ import android.print.PrintDocumentInfo
 import android.print.PrintManager
 import app.hambone.data.Profile
 import app.hambone.data.Question
+import app.hambone.data.fullNameFromFcc
 import java.io.File
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -55,6 +57,7 @@ private sealed interface Item {
 
     data class Image(val file: File, val x: Float, val y: Float, val width: Float, val height: Float) : Item
     data class Rule(val x0: Float, val x1: Float, val y: Float, val width: Float = 0.6f) : Item
+    data class Rect(val x: Float, val y: Float, val width: Float, val height: Float, val stroke: Float = 0.8f) : Item
 }
 
 private class Page(val isKey: Boolean = false, val items: MutableList<Item> = mutableListOf())
@@ -146,6 +149,14 @@ class ExamPaper private constructor(
                 is Item.Rule -> {
                     val paint = Paint().apply { color = Color.LTGRAY; strokeWidth = item.width }
                     canvas.drawLine(item.x0, item.y, item.x1, item.y, paint)
+                }
+                is Item.Rect -> {
+                    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = Color.DKGRAY
+                        style = Paint.Style.STROKE
+                        strokeWidth = item.stroke
+                    }
+                    canvas.drawRect(item.x, item.y, item.x + item.width, item.y + item.height, paint)
                 }
             }
         }
@@ -375,28 +386,145 @@ class ExamPaper private constructor(
             )
         }
 
+        private fun writeCentered(
+            text: String,
+            size: Float,
+            bold: Boolean = false,
+            color: Int = Color.BLACK,
+            spaceAfter: Float = 2f,
+        ) {
+            measure.typeface = Typeface.create("sans-serif", if (bold) Typeface.BOLD else Typeface.NORMAL)
+            measure.textSize = size
+            val textWidth = measure.measureText(text)
+            ensure(size + 2f)
+            page.items += Item.Text(margin + (contentWidth - textWidth) / 2f, y + size, text, size, bold, color)
+            y += size * 1.3f + spaceAfter
+        }
+
+        /** One line of the cover form: a small label on the left, the value beside it. */
+        private fun detailRow(label: String, value: String) {
+            val labelWidth = 96f
+            val lines = wrap(value, 11f, false, contentWidth - labelWidth - 24f)
+            val rowHeight = maxOf(19f, lines.size * 13.5f + 5f)
+            ensure(rowHeight)
+            page.items += Item.Text(
+                margin + 12f,
+                y + 12f,
+                label.uppercase(Locale.US),
+                8.5f,
+                bold = true,
+                color = Color.DKGRAY,
+            )
+            lines.forEachIndexed { index, line ->
+                page.items += Item.Text(margin + labelWidth + 12f, y + 12f + index * 13.5f, line, 11f)
+            }
+            y += rowHeight
+        }
+
+        /** The applicant's full name, from the FCC record when the typed name is short. */
+        private fun applicantName(): String {
+            val typed = request.profile.name.trim()
+            val licensed = fullNameFromFcc(request.profile.licenseeName)
+            return when {
+                typed.isBlank() -> licensed.ifBlank { "______________________________" }
+                typed.contains(" ") -> typed
+                licensed.isNotBlank() -> licensed
+                else -> typed
+            }
+        }
+
+        /**
+         * The call sign with its class and date. A licence that expired less
+         * than two years ago can still be renewed, so the cover says so.
+         */
+        private fun callDetail(): String {
+            val call = request.profile.call.trim().uppercase(Locale.US)
+            if (call.isBlank()) return "None on record"
+            val parts = mutableListOf(call)
+            request.profile.licenseClass.trim().takeIf { it.isNotBlank() }?.let { parts += it }
+            val end = parseAnyDate(request.profile.expires)
+            if (end == null) {
+                request.profile.status.trim().takeIf { it.isNotBlank() }?.let { parts += it }
+                return parts.joinToString("  ·  ")
+            }
+            val shown = SimpleDateFormat("MMM d, yyyy", Locale.US).format(end)
+            val grace = Calendar.getInstance(Locale.US).apply {
+                time = end
+                add(Calendar.YEAR, 2)
+            }.time
+            when {
+                !request.date.after(end) -> parts += "expires $shown"
+                request.date.before(grace) ->
+                    parts += "expired $shown, within the 2 year renewal period"
+                else -> parts += "expired $shown, outside the 2 year renewal period"
+            }
+            return parts.joinToString("  ·  ")
+        }
+
+        private fun parseAnyDate(raw: String): Date? {
+            val text = raw.trim()
+            if (text.isBlank()) return null
+            val patterns = listOf(
+                "yyyy-MM-dd",
+                "MM/dd/yyyy",
+                "yyyy/MM/dd",
+                "MM-dd-yyyy",
+                "yyyy-MM-dd'T'HH:mm:ss",
+            )
+            for (pattern in patterns) {
+                val parsed = runCatching {
+                    SimpleDateFormat(pattern, Locale.US).apply { isLenient = false }.parse(text)
+                }.getOrNull()
+                if (parsed != null) return parsed
+            }
+            return null
+        }
+
+        /** Three Volunteer Examiners sign at the bottom left of the cover. */
+        private fun examinerBlock() {
+            val blockHeight = 92f
+            val top = maxOf(y + 16f, bottomLimit() - blockHeight)
+            val lineEnd = margin + contentWidth * 0.58f
+            page.items += Item.Text(margin, top + 9f, "VOLUNTEER EXAMINERS", 9f, bold = true, color = Color.DKGRAY)
+            page.items += Item.Rule(margin, lineEnd, top + 13f, 0.6f)
+            for (index in 1..3) {
+                val base = top + 31f + (index - 1) * 21f
+                page.items += Item.Text(margin, base, "VE $index", 9.5f, bold = true)
+                page.items += Item.Rule(margin + 32f, lineEnd - 74f, base + 2f, 0.5f)
+                page.items += Item.Text(lineEnd - 70f, base, "ID", 8.5f, color = Color.DKGRAY)
+                page.items += Item.Rule(lineEnd - 56f, lineEnd, base + 2f, 0.5f)
+            }
+            y = top + blockHeight
+        }
+
         /** Front cover: who sits the test, when, which test, and the rules. */
         private fun coverSheet() {
-            write("HAM BONE", 11f, bold = true, color = Color.DKGRAY, spaceAfter = 2f)
-            write("${request.licenseClass} Class examination", 23f, bold = true, spaceAfter = 3f)
-            write("Amateur radio practice test", 12f, spaceAfter = 8f)
-            rule(spaceBefore = 0f, spaceAfter = 10f)
+            writeCentered("HAM BONE", 10f, bold = true, color = Color.DKGRAY, spaceAfter = 8f)
+            writeCentered(
+                "${request.licenseClass.uppercase(Locale.US)} CLASS EXAMINATION",
+                24f,
+                bold = true,
+                spaceAfter = 4f,
+            )
+            writeCentered("Amateur radio practice test", 11.5f, color = Color.DKGRAY, spaceAfter = 16f)
 
-            val applicant = request.profile.name.ifBlank { "____________________" }
-            val call = request.profile.call.ifBlank { "____________________" }
-            coverLine("Applicant", applicant)
-            coverLine("Call sign", call)
-            coverLine("Date", dateText)
-            coverLine("Test", "${request.licenseClass} Class, ${request.poolName}")
-            coverLine("Seed", request.seed.toString())
-            coverLine("Questions", "${request.questions.size}, ${request.passingScore} correct to pass")
-            coverLine(
+            val boxTop = y
+            y += 8f
+            detailRow("Applicant", applicantName())
+            detailRow("Call sign", callDetail())
+            detailRow("Date", dateText)
+            detailRow("Test", "${request.licenseClass} Class, ${request.poolName}")
+            detailRow("Seed", request.seed.toString())
+            detailRow("Questions", "${request.questions.size}, ${request.passingScore} correct to pass")
+            detailRow(
                 "Time allowed",
                 if (request.limitMinutes > 0) "${request.limitMinutes} minutes" else "No set limit",
             )
-
             y += 6f
-            write("Rules for the candidate", 13f, bold = true, spaceAfter = 5f)
+            page.items += Item.Rect(margin, boxTop, contentWidth, y - boxTop, 0.9f)
+
+            y += 16f
+            write("RULES FOR THE CANDIDATE", 10f, bold = true, color = Color.DKGRAY, spaceAfter = 6f)
             val rules = listOf(
                 "Do not open this booklet and do not start until the Volunteer Examiner tells you to begin.",
                 "Write your name and call sign on this cover sheet.",
@@ -407,17 +535,14 @@ class ExamPaper private constructor(
                 "The pass mark is ${request.passingScore} correct answers out of ${request.questions.size}.",
             )
             rules.forEachIndexed { index, rule ->
-                write("${index + 1}.  $rule", 10.5f, spaceAfter = 4f)
+                write("${index + 1}.  $rule", 10f, spaceAfter = 4f)
             }
 
             y += 10f
-            write("Candidate signature:  ______________________________", 10.5f, spaceAfter = 8f)
-            write("VE signature:  ______________________________", 10.5f, spaceAfter = 8f)
-            write("Start time:  __________     Finish time:  __________", 10.5f, spaceAfter = 4f)
-        }
+            write("Candidate signature:  ______________________________", 10f, spaceAfter = 6f)
+            write("Start time:  __________        Finish time:  __________", 10f, spaceAfter = 4f)
 
-        private fun coverLine(label: String, value: String) {
-            write("$label:  $value", 11f, spaceAfter = 3f)
+            examinerBlock()
         }
 
         /** A blank sheet for scratch work, then the test starts on its own page. */
