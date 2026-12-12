@@ -369,6 +369,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             profile = profile,
             figures = figures,
             kind = kind,
+            limitMinutes = current.limitSeconds / 60,
         )
     }
 
@@ -392,6 +393,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             profile = profile,
             figures = figures,
             kind = kind,
+            limitMinutes = examLimitMinutes,
         )
     }
 }

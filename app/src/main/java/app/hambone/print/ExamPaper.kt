@@ -38,6 +38,8 @@ data class PrintRequest(
     val profile: Profile,
     val figures: Map<String, File>,
     val kind: PaperKind,
+    /** Minutes allowed for the test, printed on the cover. 0 means no clock. */
+    val limitMinutes: Int = 0,
     val date: Date = Date(),
 )
 
@@ -373,10 +375,63 @@ class ExamPaper private constructor(
             )
         }
 
+        /** Front cover: who sits the test, when, which test, and the rules. */
+        private fun coverSheet() {
+            write("HAM BONE", 11f, bold = true, color = Color.DKGRAY, spaceAfter = 2f)
+            write("${request.licenseClass} Class examination", 23f, bold = true, spaceAfter = 3f)
+            write("Amateur radio practice test", 12f, spaceAfter = 8f)
+            rule(spaceBefore = 0f, spaceAfter = 10f)
+
+            val applicant = request.profile.name.ifBlank { "____________________" }
+            val call = request.profile.call.ifBlank { "____________________" }
+            coverLine("Applicant", applicant)
+            coverLine("Call sign", call)
+            coverLine("Date", dateText)
+            coverLine("Test", "${request.licenseClass} Class, ${request.poolName}")
+            coverLine("Seed", request.seed.toString())
+            coverLine("Questions", "${request.questions.size}, ${request.passingScore} correct to pass")
+            coverLine(
+                "Time allowed",
+                if (request.limitMinutes > 0) "${request.limitMinutes} minutes" else "No set limit",
+            )
+
+            y += 6f
+            write("Rules for the candidate", 13f, bold = true, spaceAfter = 5f)
+            val rules = listOf(
+                "Do not open this booklet and do not start until the Volunteer Examiner tells you to begin.",
+                "Write your name and call sign on this cover sheet.",
+                "Mark one answer for each question. Only one answer is correct.",
+                "Do not write in the margins. Use the blank page after this sheet for scratch work.",
+                "No notes, books, or electronic devices unless the Volunteer Examiner allows them.",
+                "Stop when the Volunteer Examiner says the time is up, and hand in the whole booklet.",
+                "The pass mark is ${request.passingScore} correct answers out of ${request.questions.size}.",
+            )
+            rules.forEachIndexed { index, rule ->
+                write("${index + 1}.  $rule", 10.5f, spaceAfter = 4f)
+            }
+
+            y += 10f
+            write("Candidate signature:  ______________________________", 10.5f, spaceAfter = 8f)
+            write("VE signature:  ______________________________", 10.5f, spaceAfter = 8f)
+            write("Start time:  __________     Finish time:  __________", 10.5f, spaceAfter = 4f)
+        }
+
+        private fun coverLine(label: String, value: String) {
+            write("$label:  $value", 11f, spaceAfter = 3f)
+        }
+
+        /** A blank sheet for scratch work, then the test starts on its own page. */
+        private fun blankSheet() {
+            newPage()
+            newPage()
+        }
+
         fun build(): ExamPaper {
             if (request.kind == PaperKind.ANSWER_KEY) {
                 answerKey()
             } else {
+                coverSheet()
+                blankSheet()
                 booklet()
                 // A blank test carries its own answer key for the instructor,
                 // after a page that separates the two parts.

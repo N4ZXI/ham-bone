@@ -11,10 +11,11 @@ the current NCVEC question pools, exactly the way a real exam is built:
 
 ## Download
 
-Download the signed APK: [HamBone-1.4.0.apk](https://github.com/N4ZXI/ham-bone/releases/download/v1.4.0/HamBone-1.4.0.apk)
-(7.6 MB). It is also in this repository at `dist/HamBone-1.4.0.apk`, and on the
-[v1.4.0 release page](https://github.com/N4ZXI/ham-bone/releases/tag/v1.4.0).
-Older versions are on their own releases: [1.3.0](https://github.com/N4ZXI/ham-bone/releases/tag/v1.3.0),
+Download the signed APK: [HamBone-1.5.0.apk](https://github.com/N4ZXI/ham-bone/releases/download/v1.5.0/HamBone-1.5.0.apk)
+(7.6 MB). It is also in this repository at `dist/HamBone-1.5.0.apk`, and on the
+[v1.5.0 release page](https://github.com/N4ZXI/ham-bone/releases/tag/v1.5.0).
+Older versions are on their own releases: [1.4.0](https://github.com/N4ZXI/ham-bone/releases/tag/v1.4.0),
+[1.3.0](https://github.com/N4ZXI/ham-bone/releases/tag/v1.3.0),
 [1.2.0](https://github.com/N4ZXI/ham-bone/releases/tag/v1.2.0),
 [1.1.0](https://github.com/N4ZXI/ham-bone/releases/tag/v1.1.0),
 [1.0.0](https://github.com/N4ZXI/ham-bone/releases/tag/v1.0.0).
@@ -56,9 +57,16 @@ because a starter copy of every pool and figure is inside the APK.
   - the instructor answer key, with the correct letter, the full answer text,
     and the candidate's answer when the test is finished.
 
-  A blank test prints as one job: the booklet, then a page that says "This page
-  intentionally left blank", then the instructor answer key. The key pages have
-  their own header and footer, so they are never mistaken for test pages.
+  A test prints with a cover sheet first: applicant, call sign, date, the test
+  and pool, the seed, the pass mark, the time allowed, the rules for the
+  candidate (including "do not start until the Volunteer Examiner tells you"),
+  and signature and time lines. One blank sheet for scratch work follows the
+  cover, then the booklet.
+
+  A blank test prints as one job: the cover, the blank sheet, the booklet, then
+  a page that says "This page intentionally left blank", then the instructor
+  answer key. The key pages have their own header and footer, so they are never
+  mistaken for test pages.
 
   The key is laid out in two columns and always fits on one page, up to the 50
   answers of an Extra test. The type size shrinks to make it fit.
