@@ -11,10 +11,11 @@ the current NCVEC question pools, exactly the way a real exam is built:
 
 ## Download
 
-Download the signed APK: [HamBone-1.1.0.apk](https://github.com/N4ZXI/ham-bone/releases/download/v1.1.0/HamBone-1.1.0.apk)
-(7.6 MB). It is also in this repository at `dist/HamBone-1.1.0.apk`, and on the
-[v1.1.0 release page](https://github.com/N4ZXI/ham-bone/releases/tag/v1.1.0).
-Version 1.0.0 is still on its [own release](https://github.com/N4ZXI/ham-bone/releases/tag/v1.0.0).
+Download the signed APK: [HamBone-1.2.0.apk](https://github.com/N4ZXI/ham-bone/releases/download/v1.2.0/HamBone-1.2.0.apk)
+(7.6 MB). It is also in this repository at `dist/HamBone-1.2.0.apk`, and on the
+[v1.2.0 release page](https://github.com/N4ZXI/ham-bone/releases/tag/v1.2.0).
+Older versions are on their own releases: [1.1.0](https://github.com/N4ZXI/ham-bone/releases/tag/v1.1.0),
+[1.0.0](https://github.com/N4ZXI/ham-bone/releases/tag/v1.0.0).
 
 Android 8.0 (API 26) or later. The app works offline after the first start,
 because a starter copy of every pool and figure is inside the APK.
