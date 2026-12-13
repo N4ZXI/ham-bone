@@ -95,7 +95,6 @@ data class Question(
 @Serializable
 data class Profile(
     val name: String = "",
-    val age: String = "",
     val call: String = "",
     val licenseeName: String = "",
     val licenseClass: String = "",
@@ -107,12 +106,35 @@ data class Profile(
     val lookupAt: Long = 0L,
 ) {
     val hasCall: Boolean get() = call.isNotBlank()
+
+    /** One letter for the licence class, the way it follows a call sign: /N, /T, /G, /A, /E. */
+    val classLetter: String
+        get() {
+            val name = licenseClass.lowercase(Locale.US)
+            return when {
+                name.contains("extra") -> "E"
+                name.contains("advanced") -> "A"
+                name.contains("general") -> "G"
+                name.contains("technician") -> "T"
+                name.contains("novice") -> "N"
+                else -> ""
+            }
+        }
+
+    /** The call sign with its class letter, for example KD4LDX/T. */
+    val callWithClass: String
+        get() = when {
+            call.isBlank() -> ""
+            classLetter.isBlank() -> call
+            else -> "$call/$classLetter"
+        }
+
     val display: String
         get() = when {
             name.isBlank() && call.isBlank() -> "No operator set"
             call.isBlank() -> name
-            name.isBlank() -> call
-            else -> "$name ($call)"
+            name.isBlank() -> callWithClass
+            else -> "$name - $callWithClass"
         }
 }
 

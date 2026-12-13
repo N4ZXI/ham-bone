@@ -11,10 +11,11 @@ the current NCVEC question pools, exactly the way a real exam is built:
 
 ## Download
 
-Download the signed APK: [HamBone-1.6.2.apk](https://github.com/N4ZXI/ham-bone/releases/download/v1.6.2/HamBone-1.6.2.apk)
-(7.6 MB). It is also in this repository at `dist/HamBone-1.6.2.apk`, and on the
-[v1.6.2 release page](https://github.com/N4ZXI/ham-bone/releases/tag/v1.6.2).
-Older versions are on their own releases: [1.6.1](https://github.com/N4ZXI/ham-bone/releases/tag/v1.6.1),
+Download the signed APK: [HamBone-1.6.3.apk](https://github.com/N4ZXI/ham-bone/releases/download/v1.6.3/HamBone-1.6.3.apk)
+(7.6 MB). It is also in this repository at `dist/HamBone-1.6.3.apk`, and on the
+[v1.6.3 release page](https://github.com/N4ZXI/ham-bone/releases/tag/v1.6.3).
+Older versions are on their own releases: [1.6.2](https://github.com/N4ZXI/ham-bone/releases/tag/v1.6.2),
+[1.6.1](https://github.com/N4ZXI/ham-bone/releases/tag/v1.6.1),
 [1.6.0](https://github.com/N4ZXI/ham-bone/releases/tag/v1.6.0),
 [1.5.0](https://github.com/N4ZXI/ham-bone/releases/tag/v1.5.0),
 [1.4.0](https://github.com/N4ZXI/ham-bone/releases/tag/v1.4.0),
@@ -36,9 +37,11 @@ newer than the installed version, the app says so and downloads nothing.
 
 ## What the app does
 
-- **Welcome and setup.** Enter your name, age and call sign. "Look up" reads
+- **Welcome and setup.** Enter your name and call sign. "Look up" reads
   the FCC licence database and shows the licence holder, class, location,
-  status, expiry and any GMRS call sign held under the same FRN.
+  status, expiry and any GMRS call sign held under the same FRN. The app shows
+  the operator as `Ann G Orand - KD4LDX/T`: the name, then the call sign with
+  its licence class letter after the slash (N, T, G, A or E).
 - **Question pools.** Each pool carries the NCVEC release date and its valid
   from / valid until dates. The app shows the days left, warns before a pool
   expires, and downloads a new pool and its figures from

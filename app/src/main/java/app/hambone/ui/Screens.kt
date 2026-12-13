@@ -164,7 +164,6 @@ fun WelcomeScreen(vm: AppViewModel) {
 @Composable
 fun SetupScreen(vm: AppViewModel) {
     var name by rememberSaveable { mutableStateOf(vm.profile.name) }
-    var age by rememberSaveable { mutableStateOf(vm.profile.age) }
     var call by rememberSaveable { mutableStateOf(vm.profile.call) }
     val profile = vm.profile
 
@@ -190,7 +189,6 @@ fun SetupScreen(vm: AppViewModel) {
         NoticeBar(vm.notice) { vm.dismissNotice() }
 
         FormField("Name", name, { name = it }, "First and last name")
-        FormField("Age (optional)", age, { age = it.filter { c -> c.isDigit() }.take(3) }, "Age", KeyboardType.Number)
         Row(verticalAlignment = Alignment.Bottom) {
             FormField(
                 label = "Current call sign (optional)",
@@ -250,7 +248,6 @@ fun SetupScreen(vm: AppViewModel) {
                 vm.saveProfile(
                     profile.copy(
                         name = name.trim(),
-                        age = age.trim(),
                         call = call.trim().uppercase(),
                     ),
                 )
@@ -280,7 +277,7 @@ fun HomeScreen(vm: AppViewModel) {
             Column(Modifier.weight(1f)) {
                 Text("HAM BONE", color = Amber, fontWeight = FontWeight.Black, fontSize = 14.sp)
                 Text(
-                    if (vm.isFirstRun) "Welcome, operator" else "Ready, ${vm.profile.name.ifBlank { vm.profile.call }}",
+                    if (vm.isFirstRun) "Welcome, operator" else vm.profile.display,
                     style = MaterialTheme.typography.headlineMedium,
                     color = Paper,
                 )
@@ -536,7 +533,6 @@ fun OperatorSummaryCard(profile: Profile) {
     Panel {
         Text("Operator", style = MaterialTheme.typography.titleMedium, color = Amber)
         KeyValueLine("Name", profile.name.ifBlank { "-" })
-        if (profile.age.isNotBlank()) KeyValueLine("Age", profile.age)
         KeyValueLine("Call sign", profile.call.ifBlank { "None" })
     }
 }
