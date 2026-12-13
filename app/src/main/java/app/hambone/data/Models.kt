@@ -107,12 +107,12 @@ data class Profile(
 ) {
     val hasCall: Boolean get() = call.isNotBlank()
 
-    /** One letter for the licence class, the way it follows a call sign: /N, /T, /G, /A, /E. */
+    /** Short form for the licence class, the way it follows a call sign: /N, /T, /G, /A, /AE. */
     val classLetter: String
         get() {
             val name = licenseClass.lowercase(Locale.US)
             return when {
-                name.contains("extra") -> "E"
+                name.contains("extra") -> "AE"
                 name.contains("advanced") -> "A"
                 name.contains("general") -> "G"
                 name.contains("technician") -> "T"

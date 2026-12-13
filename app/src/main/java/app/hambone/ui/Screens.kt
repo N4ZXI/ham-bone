@@ -1,5 +1,6 @@
 package app.hambone.ui
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -38,8 +39,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -47,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.hambone.AppViewModel
 import app.hambone.BuildConfig
+import app.hambone.R
 import app.hambone.data.PoolDates
 import app.hambone.data.PoolSummary
 import app.hambone.data.fullNameFromFcc
@@ -71,21 +76,36 @@ fun WelcomeScreen(vm: AppViewModel) {
         NoticeBar(vm.notice) { vm.dismissNotice() }
         Box(
             modifier = Modifier
-                .size(118.dp)
-                .background(MaterialTheme.colorScheme.surface, CircleShape)
-                .border(2.dp, Amber.copy(alpha = 0.7f), CircleShape)
+                .size(196.dp)
+                .clip(RoundedCornerShape(34.dp))
+                .border(2.dp, Amber.copy(alpha = 0.7f), RoundedCornerShape(34.dp))
                 .clickable { vm.checkForUpdate() },
             contentAlignment = Alignment.Center,
         ) {
+            Image(
+                painter = painterResource(R.drawable.ham_bone_logo),
+                contentDescription = "Ham Bone logo",
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop,
+            )
             if (vm.updateBusy) {
-                CircularProgressIndicator(modifier = Modifier.size(34.dp), color = Amber)
-            } else {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("HB", fontSize = 36.sp, fontWeight = FontWeight.Black, color = Amber)
-                    Text("v" + BuildConfig.VERSION_NAME, fontSize = 11.sp, color = Mint)
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.55f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(40.dp), color = Amber)
                 }
             }
         }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = "Version " + BuildConfig.VERSION_NAME,
+            style = MaterialTheme.typography.bodyMedium,
+            color = Mint,
+            fontSize = 12.sp,
+        )
         Spacer(Modifier.height(6.dp))
         Text(
             text = "Tap the logo to download the newest version and install it.",
