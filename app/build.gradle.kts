@@ -21,8 +21,8 @@ android {
         applicationId = "app.hambone"
         minSdk = 26
         targetSdk = 35
-        versionCode = 15
-        versionName = "1.7.0"
+        versionCode = 16
+        versionName = "1.7.1"
     }
 
     signingConfigs {

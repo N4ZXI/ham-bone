@@ -99,6 +99,14 @@ class SessionFinderTest {
         )
     }
 
+    @Test
+    fun readsUsZipFromPostcode() {
+        assertEquals("76034", SessionFinder.zipFromPostcode("76034"))
+        assertEquals("76034", SessionFinder.zipFromPostcode("76034-1234"))
+        assertNull(SessionFinder.zipFromPostcode("SW1A 1AA"))
+        assertNull(SessionFinder.zipFromPostcode(null))
+    }
+
     private class MemoryCache : app.hambone.data.GeocodeCache {
         private val map = mutableMapOf<String, String>()
         var writes = 0

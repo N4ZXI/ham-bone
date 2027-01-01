@@ -1,8 +1,12 @@
 package app.hambone.ui
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -31,6 +35,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -53,15 +58,38 @@ fun SessionsScreen(vm: AppViewModel) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val pinned = vm.sessions.filter { it.hasPin }
     val selected = vm.selectedSession
+    val locationLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { result ->
+        val granted = result[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            result[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        if (granted) vm.findSessionsNearMe() else vm.showNotice(
+            "Location access is off. Allow it to use your current position, or enter your ZIP code.",
+        )
+    }
+    val startNearMe = {
+        val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)
+        val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION)
+        if (fine == PackageManager.PERMISSION_GRANTED || coarse == PackageManager.PERMISSION_GRANTED) {
+            vm.findSessionsNearMe()
+        } else {
+            locationLauncher.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION,
+                ),
+            )
+        }
+        Unit
+    }
 
     PageColumn {
         BackRow(title = "Test sessions", onBack = { vm.openHome() }, backLabel = "Home")
         NoticeBar(vm.notice) { vm.dismissNotice() }
         Text(
-            "Find volunteer exam sessions near you. Sessions come from the ARRL exam " +
-                "session list, which covers ARRL/VEC, W5YI VEC and other volunteer examiners. " +
-                "Enter your ZIP code and a radius, then tap a pin or a session for the " +
-                "contact and directions.",
+            "Find volunteer exam sessions near you. Enter your ZIP code, or tap " +
+                "\"Use my current location\" to use GPS, pick a radius, then tap a pin " +
+                "or a session for the contact and directions.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -99,6 +127,11 @@ fun SessionsScreen(vm: AppViewModel) {
                 }
                 Text(if (vm.sessionsBusy) "Searching..." else "Find test sessions")
             }
+            OutlinedButton(
+                onClick = startNearMe,
+                enabled = !vm.sessionsBusy,
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("Use my current location (GPS)") }
             if (vm.sessionsBusy && vm.sessionsStatus.isNotBlank()) {
                 Text(
                     vm.sessionsStatus,
@@ -106,6 +139,49 @@ fun SessionsScreen(vm: AppViewModel) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 12.sp,
                 )
+            }
+        }
+
+        Panel {
+            Text("Where the list comes from", style = MaterialTheme.typography.titleMedium, color = Amber)
+            Text(
+                "The sessions are the ${SessionFinder.SOURCE_NAME} at " +
+                    "${SessionFinder.LIST_URL}. It lists ARRL/VEC, W5YI VEC and other " +
+                    "volunteer examiner teams.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 12.sp,
+            )
+            Text(
+                "Want to list your own test center?",
+                style = MaterialTheme.typography.titleMedium,
+                color = Paper,
+                fontSize = 14.sp,
+            )
+            Text(
+                "ARRL VEC teams register at ${SessionFinder.ARRL_REGISTER_URL}. " +
+                    "Teams under another VEC (W5YI, Laurel, GLAARG and others) list " +
+                    "sessions at ${SessionFinder.NON_ARRL_REGISTER_URL}. New sessions " +
+                    "usually show on the list in 7 to 10 business days.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 12.sp,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = {
+                        openUrl(context, SessionFinder.LIST_URL) {
+                            vm.showNotice("Cannot open a web browser on this device.")
+                        }
+                    },
+                ) { Text("Open the session list") }
+                OutlinedButton(
+                    onClick = {
+                        openUrl(context, SessionFinder.NON_ARRL_REGISTER_URL) {
+                            vm.showNotice("Cannot open a web browser on this device.")
+                        }
+                    },
+                ) { Text("How to list a session") }
             }
         }
 

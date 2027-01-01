@@ -9,6 +9,9 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -77,9 +80,18 @@ object SessionFinder {
 
     const val SOURCE_NAME = "ARRL exam session list (arrl.org)"
 
+    /** Public list of exam sessions (where the app reads sessions from). */
+    const val LIST_URL = "https://www.arrl.org/find-an-amateur-radio-license-exam-session"
+
+    /** ARRL VEC teams register their sessions here. */
+    const val ARRL_REGISTER_URL = "https://www.arrl.org/register-an-amateur-radio-license-exam-session"
+
+    /** Teams under other VECs (W5YI, Laurel, GLAARG and others) list sessions here. */
+    const val NON_ARRL_REGISTER_URL = "https://www.arrl.org/non-arrl-exam-session-registration"
+
     private const val ARRL = "https://www.arrl.org"
-    private const val PHOTON = "https://photon.komoot.io/api/"
-    private const val NOMINATIM = "https://nominatim.openstreetmap.org/search"
+    private const val PHOTON = "https://photon.komoot.io/"
+    private const val NOMINATIM = "https://nominatim.openstreetmap.org"
     private const val USER_AGENT = "HamBone/1.7 (Android; amateur radio exam app)"
     private const val PAGE_SIZE = 8
     private const val MAX_SESSIONS = 40
@@ -407,7 +419,7 @@ object SessionFinder {
     }
 
     private fun photon(query: String): Pair<Double, Double>? {
-        val url = PHOTON + "?limit=1&q=" + URLEncoder.encode(query, "UTF-8")
+        val url = PHOTON + "api/?limit=1&q=" + URLEncoder.encode(query, "UTF-8")
         val root = json.parseToJsonElement(get(url)).jsonObject
         val feature = root["features"]?.jsonArray?.firstOrNull()?.jsonObject ?: return null
         val coords = feature["geometry"]?.jsonObject?.get("coordinates")?.jsonArray ?: return null
@@ -417,12 +429,43 @@ object SessionFinder {
     }
 
     private fun nominatim(query: String): Pair<Double, Double>? {
-        val url = NOMINATIM + "?format=jsonv2&limit=1&q=" + URLEncoder.encode(query, "UTF-8")
+        val url = NOMINATIM + "/search?format=jsonv2&limit=1&q=" + URLEncoder.encode(query, "UTF-8")
         val root = json.parseToJsonElement(get(url)).jsonArray
         val item = root.firstOrNull()?.jsonObject ?: return null
         val lat = item["lat"]?.jsonPrimitive?.content?.toDoubleOrNull() ?: return null
         val lon = item["lon"]?.jsonPrimitive?.content?.toDoubleOrNull() ?: return null
         return lat to lon
+    }
+
+    // ---- Position to ZIP code ----
+
+    /** ZIP code of a map position (from GPS or network). Photon first, then Nominatim. */
+    fun reverseZip(lat: Double, lon: Double): String? {
+        val photonZip = runCatching { photonPostcode(lat, lon) }.getOrNull()
+        if (photonZip != null) return photonZip
+        return runCatching { nominatimPostcode(lat, lon) }.getOrNull()
+    }
+
+    /** Five-digit ZIP from a postcode such as "76034" or "76034-1234". */
+    fun zipFromPostcode(postcode: String?): String? {
+        val text = postcode?.trim().orEmpty()
+        if (text.isEmpty()) return null
+        return Regex("^\\d{5}(?:-\\d{4})?$").find(text)?.value?.take(5)
+    }
+
+    private fun photonPostcode(lat: Double, lon: Double): String? {
+        val url = PHOTON + "reverse?limit=1&lat=$lat&lon=$lon"
+        val root = json.parseToJsonElement(get(url)).jsonObject
+        val props = root["features"]?.jsonArray?.firstOrNull()?.jsonObject
+            ?.get("properties") as? JsonObject ?: return null
+        return zipFromPostcode((props["postcode"] as? JsonPrimitive)?.contentOrNull)
+    }
+
+    private fun nominatimPostcode(lat: Double, lon: Double): String? {
+        val url = NOMINATIM + "/reverse?format=jsonv2&zoom=14&lat=$lat&lon=$lon"
+        val root = json.parseToJsonElement(get(url)).jsonObject
+        val address = root["address"] as? JsonObject ?: return null
+        return zipFromPostcode((address["postcode"] as? JsonPrimitive)?.contentOrNull)
     }
 
     private fun get(url: String): String {

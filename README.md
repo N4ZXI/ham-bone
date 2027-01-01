@@ -11,10 +11,11 @@ the current NCVEC question pools, exactly the way a real exam is built:
 
 ## Download
 
-Download the signed APK: [HamBone-1.7.0.apk](https://github.com/N4ZXI/ham-bone/releases/download/v1.7.0/HamBone-1.7.0.apk)
-(8.4 MB). It is also in this repository at `dist/HamBone-1.7.0.apk`, and on the
-[v1.7.0 release page](https://github.com/N4ZXI/ham-bone/releases/tag/v1.7.0).
-Older versions are on their own releases: [1.6.7](https://github.com/N4ZXI/ham-bone/releases/tag/v1.6.7),
+Download the signed APK: [HamBone-1.7.1.apk](https://github.com/N4ZXI/ham-bone/releases/download/v1.7.1/HamBone-1.7.1.apk)
+(8.4 MB). It is also in this repository at `dist/HamBone-1.7.1.apk`, and on the
+[v1.7.1 release page](https://github.com/N4ZXI/ham-bone/releases/tag/v1.7.1).
+Older versions are on their own releases: [1.7.0](https://github.com/N4ZXI/ham-bone/releases/tag/v1.7.0),
+[1.6.7](https://github.com/N4ZXI/ham-bone/releases/tag/v1.6.7),
 [1.6.6](https://github.com/N4ZXI/ham-bone/releases/tag/v1.6.6),
 [1.6.5](https://github.com/N4ZXI/ham-bone/releases/tag/v1.6.5),
 [1.6.4](https://github.com/N4ZXI/ham-bone/releases/tag/v1.6.4),
@@ -69,15 +70,27 @@ newer than the installed version, the app says so and downloads nothing.
   tests taken, passes, best and average score, and practice accuracy. Switch
   operator (call sign or name) and you get that operator's own history. The
   history is stored on the phone only, and you can clear it.
-- **Test sessions.** Enter a ZIP code and a radius (25, 50 or 100 miles) to
-  find volunteer exam sessions near you. The list comes from the ARRL exam
-  session finder (arrl.org), which includes ARRL/VEC, W5YI VEC and other
-  volunteer examiners, with date, time, sponsor, place and contact name, phone
-  and email. In-person sessions appear as pins on a map; tap a pin or a session
-  to see the contact details, and "Directions in Google Maps" opens standard
-  driving directions to that place. Online sessions are marked and have no pin.
+- **Test sessions.** Enter a ZIP code, or tap "Use my current location (GPS)"
+  to use the device position, and pick a radius (25, 50 or 100 miles) to find
+  volunteer exam sessions near you. The list comes from the ARRL exam session
+  finder (arrl.org), which includes ARRL/VEC, W5YI VEC and other volunteer
+  examiners, with date, time, sponsor, place and contact name, phone and email.
+  In-person sessions appear as pins on a map; tap a pin or a session to see the
+  contact details, and "Directions in Google Maps" opens standard driving
+  directions to that place. Online sessions are marked and have no pin. The app
+  asks for location permission only when you tap the current-location button.
   The map uses OpenStreetMap tiles (no Google account or key is needed) and the
   Photon / Nominatim geocoders turn street addresses into map points.
+
+  **Where the list comes from, and how to list a test center.** The app reads
+  the public ARRL exam session search at
+  <https://www.arrl.org/find-an-amateur-radio-license-exam-session>. A VE team
+  that wants its own session on that list registers it with ARRL VEC at
+  <https://www.arrl.org/register-an-amateur-radio-license-exam-session>, or,
+  under another VEC (W5YI, Laurel, GLAARG and others), at
+  <https://www.arrl.org/non-arrl-exam-session-registration>. New sessions usually
+  appear on the list in 7 to 10 business days. The same text and links are on
+  the Test sessions screen in the app.
 - **Print.** Two separate print jobs, each page with a header that shows the
   date, seed, test and operator name / call:
   - the test booklet, with answer boxes (and marked answers for a completed
@@ -181,4 +194,6 @@ part of this git repository.
 - Only the operator profile, history and pool copies are stored, both on the
   phone. Nothing is sent anywhere except the call-sign lookup, the pool
   download, the ARRL session search (with street addresses sent to the Photon
-  or Nominatim geocoder) and OpenStreetMap map tiles.
+  or Nominatim geocoder), the ZIP lookup of the device position (sent to the same
+  geocoders when you use the current-location button) and OpenStreetMap map
+  tiles.

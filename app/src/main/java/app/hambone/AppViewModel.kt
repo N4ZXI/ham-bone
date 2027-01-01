@@ -1,6 +1,14 @@
 package app.hambone
 
+import android.annotation.SuppressLint
 import android.app.Application
+import android.content.Context
+import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.os.Build
+import android.os.Looper
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -22,10 +30,15 @@ import app.hambone.data.ProfileStore
 import app.hambone.data.SessionFinder
 import app.hambone.data.TestSession
 import app.hambone.data.Updater
+import androidx.core.content.ContextCompat
 import kotlinx.coroutines.Dispatchers
 import app.hambone.print.PaperKind
 import app.hambone.print.PrintRequest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.coroutines.resume
 
 enum class Route { WELCOME, SETUP, HOME, POOLS, PRACTICE, EXAM, RESULT, HISTORY, SESSIONS }
 
@@ -157,22 +170,130 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             sessions = emptyList()
             selectedSession = null
             sessionsStatus = "Reading the session list..."
-            val outcome = SessionFinder.find(
-                zip = sessionZip,
-                radiusMiles = sessionRadius,
-                cache = geoCache,
-                progress = { message ->
-                    viewModelScope.launch(Dispatchers.Main.immediate) {
-                        if (sessionsBusy) sessionsStatus = message
-                    }
-                },
-            )
-            sessions = outcome.sessions
-            selectedSession = null
-            sessionsStatus = outcome.message
-            sessionsBusy = false
+            runFind(sessionZip)
         }
     }
+
+    /** True when the app may read the device position (fine or approximate). */
+    fun hasLocationPermission(): Boolean {
+        val app = getApplication<Application>()
+        return ContextCompat.checkSelfPermission(app, android.Manifest.permission.ACCESS_FINE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED ||
+            ContextCompat.checkSelfPermission(app, android.Manifest.permission.ACCESS_COARSE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED
+    }
+
+    /**
+     * Uses the current position (GPS or network), turns it into a ZIP code and
+     * runs the same session search. Needs location permission.
+     */
+    fun findSessionsNearMe() {
+        if (sessionsBusy) return
+        if (!hasLocationPermission()) {
+            showNotice("Allow location access to use your current position, or enter your ZIP code.")
+            return
+        }
+        viewModelScope.launch {
+            sessionsBusy = true
+            sessions = emptyList()
+            selectedSession = null
+            sessionsStatus = "Finding your location..."
+            val place = currentLocation()
+            if (place == null) {
+                sessionsBusy = false
+                sessionsStatus = "Cannot get your location. Turn on location and try again, or enter your ZIP code."
+                return@launch
+            }
+            sessionsStatus = "Finding your ZIP code..."
+            val zip = withContext(Dispatchers.IO) {
+                runCatching { SessionFinder.reverseZip(place.first, place.second) }.getOrNull()
+            }
+            if (zip == null) {
+                sessionsBusy = false
+                sessionsStatus = "Cannot find a ZIP code for your position. Enter your ZIP code."
+                return@launch
+            }
+            changeSessionZip(zip)
+            runFind(zip)
+        }
+    }
+
+    private suspend fun runFind(zip: String) {
+        val outcome = SessionFinder.find(
+            zip = zip,
+            radiusMiles = sessionRadius,
+            cache = geoCache,
+            progress = { message ->
+                viewModelScope.launch(Dispatchers.Main.immediate) {
+                    if (sessionsBusy) sessionsStatus = message
+                }
+            },
+        )
+        sessions = outcome.sessions
+        selectedSession = null
+        sessionsStatus = outcome.message
+        sessionsBusy = false
+    }
+
+    /** Last known or fresh device position as (latitude, longitude). */
+    @SuppressLint("MissingPermission")
+    private suspend fun currentLocation(): Pair<Double, Double>? = withContext(Dispatchers.IO) {
+        val app = getApplication<Application>()
+        val manager = app.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+            ?: return@withContext null
+        val providers = runCatching { manager.getProviders(true) }.getOrDefault(emptyList())
+        val wanted = listOf(LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER)
+            .filter { it in providers }
+        if (wanted.isEmpty()) return@withContext null
+        val last = wanted.mapNotNull { name ->
+            runCatching { manager.getLastKnownLocation(name) }.getOrNull()
+        }.maxByOrNull { it.time }
+        val best = if (last != null && System.currentTimeMillis() - last.time < 5 * 60_000L) {
+            last
+        } else {
+            var fresh: Location? = null
+            for (name in wanted) {
+                fresh = withTimeoutOrNull(8_000L) { awaitLocation(manager, name) }
+                if (fresh != null) break
+            }
+            fresh ?: last
+        }
+        best?.let { it.latitude to it.longitude }
+    }
+
+    @SuppressLint("MissingPermission")
+    private suspend fun awaitLocation(manager: LocationManager, provider: String): Location? =
+        suspendCancellableCoroutine { cont ->
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val signal = android.os.CancellationSignal()
+                manager.getCurrentLocation(
+                    provider,
+                    signal,
+                    getApplication<Application>().mainExecutor,
+                ) { location -> if (cont.isActive) cont.resume(location) }
+                cont.invokeOnCancellation { signal.cancel() }
+            } else {
+                @Suppress("DEPRECATION")
+                val listener = object : LocationListener {
+                    override fun onLocationChanged(location: Location) {
+                        if (cont.isActive) cont.resume(location)
+                    }
+
+                    @Deprecated("Deprecated in API 29")
+                    override fun onStatusChanged(provider: String?, status: Int, extras: android.os.Bundle?) {}
+
+                    override fun onProviderEnabled(provider: String) {}
+
+                    override fun onProviderDisabled(provider: String) {}
+                }
+                @Suppress("DEPRECATION")
+                manager.requestSingleUpdate(provider, listener, Looper.getMainLooper())
+                cont.invokeOnCancellation {
+                    @Suppress("DEPRECATION")
+                    manager.removeUpdates(listener)
+                }
+            }
+        }
 
     /** Operators keep separate histories: one per call sign, or per name. */
     fun reloadHistory() {
