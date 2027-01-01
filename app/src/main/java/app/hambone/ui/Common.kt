@@ -3,6 +3,7 @@ package app.hambone.ui
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -91,7 +92,12 @@ fun Panel(
 }
 
 @Composable
-fun StatusChip(text: String, color: Color, modifier: Modifier = Modifier) {
+fun StatusChip(
+    text: String,
+    color: Color,
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+) {
     Text(
         text = text,
         color = color,
@@ -100,6 +106,7 @@ fun StatusChip(text: String, color: Color, modifier: Modifier = Modifier) {
         modifier = modifier
             .clip(RoundedCornerShape(50))
             .background(color.copy(alpha = 0.16f))
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(horizontal = 10.dp, vertical = 4.dp),
     )
 }

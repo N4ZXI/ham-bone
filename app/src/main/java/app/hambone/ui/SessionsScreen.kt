@@ -12,10 +12,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -24,10 +27,15 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,6 +43,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -43,6 +52,8 @@ import app.hambone.AppViewModel
 import app.hambone.BuildConfig
 import app.hambone.data.SessionFinder
 import app.hambone.data.TestSession
+import app.hambone.data.VecDirectory
+import app.hambone.data.VecInfo
 import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.BoundingBox
@@ -58,6 +69,7 @@ fun SessionsScreen(vm: AppViewModel) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val pinned = vm.sessions.filter { it.hasPin }
     val selected = vm.selectedSession
+    var vecInfo by remember { mutableStateOf<VecInfo?>(null) }
     val locationLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
     ) { result ->
@@ -89,7 +101,8 @@ fun SessionsScreen(vm: AppViewModel) {
         Text(
             "Find volunteer exam sessions near you. Enter your ZIP code, or tap " +
                 "\"Use my current location\" to use GPS, pick a radius, then tap a pin " +
-                "or a session for the contact and directions.",
+                "or a session for the contact and directions. Tap the VEC tag for " +
+                "details about that coordinator and how to become a Volunteer Examiner.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -221,6 +234,7 @@ fun SessionsScreen(vm: AppViewModel) {
                         if (!opened) vm.showNotice("Cannot open directions. Install Google Maps or a web browser.")
                     },
                     onWebsite = { openUrl(context, current.website) { vm.showNotice("Cannot open a web browser on this device.") } },
+                    onVec = { tag -> vecInfo = VecDirectory.find(tag) },
                 )
             }
 
@@ -242,15 +256,81 @@ fun SessionsScreen(vm: AppViewModel) {
                     session = session,
                     selected = session.id == selected?.id,
                     onClick = { vm.selectSession(session) },
+                    onVec = { tag -> vecInfo = VecDirectory.find(tag) },
                 )
             }
         }
         Spacer(Modifier.height(14.dp))
     }
+
+    vecInfo?.let { info ->
+        VecInfoDialog(
+            info = info,
+            onOpen = { url -> openUrl(context, url) { vm.showNotice("Cannot open a web browser on this device.") } },
+            onClose = { vecInfo = null },
+        )
+    }
 }
 
 @Composable
-private fun SessionDetail(session: TestSession, onDirections: () -> Unit, onWebsite: () -> Unit) {
+private fun VecInfoDialog(info: VecInfo, onOpen: (String) -> Unit, onClose: () -> Unit) {
+    Dialog(onDismissRequest = onClose) {
+        Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = MaterialTheme.colorScheme.surface,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 560.dp),
+        ) {
+            androidx.compose.foundation.layout.Column(
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        info.name,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = Amber,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = onClose) { Text("Close") }
+                }
+                Text("What it is", style = MaterialTheme.typography.titleMedium, color = Paper)
+                Text(
+                    info.about,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text("Contact", style = MaterialTheme.typography.titleMedium, color = Paper)
+                info.contact.forEach { line ->
+                    Text(line, style = MaterialTheme.typography.bodyMedium, color = Paper)
+                }
+                Text("How to become a VE", style = MaterialTheme.typography.titleMedium, color = Paper)
+                Text(
+                    info.becomeVe,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                info.links.forEach { link ->
+                    OutlinedButton(
+                        onClick = { onOpen(link.url) },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text(link.label) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SessionDetail(
+    session: TestSession,
+    onDirections: () -> Unit,
+    onWebsite: () -> Unit,
+    onVec: (String) -> Unit,
+) {
     Panel {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -264,7 +344,17 @@ private fun SessionDetail(session: TestSession, onDirections: () -> Unit, onWebs
                 session.vec.isNotBlank() -> session.vec to Mint
                 else -> "" to Mint
             }
-            if (chip.first.isNotBlank()) StatusChip(chip.first, chip.second)
+            if (chip.first.isNotBlank()) {
+                StatusChip(
+                    chip.first,
+                    chip.second,
+                    onClick = if (!session.remote && session.vec.isNotBlank()) {
+                        { onVec(session.vec) }
+                    } else {
+                        null
+                    },
+                )
+            }
         }
         if (session.dateText.isNotBlank()) KeyValueLine("Date", session.dateText)
         if (session.timeText.isNotBlank()) KeyValueLine("Time", session.timeText)
@@ -308,7 +398,12 @@ private fun SessionDetail(session: TestSession, onDirections: () -> Unit, onWebs
 }
 
 @Composable
-private fun SessionRow(session: TestSession, selected: Boolean, onClick: () -> Unit) {
+private fun SessionRow(
+    session: TestSession,
+    selected: Boolean,
+    onClick: () -> Unit,
+    onVec: (String) -> Unit,
+) {
     Card(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
@@ -334,7 +429,11 @@ private fun SessionRow(session: TestSession, selected: Boolean, onClick: () -> U
                 )
                 when {
                     session.remote -> StatusChip("Online", Amber)
-                    session.vec.isNotBlank() -> StatusChip(session.vec, Mint)
+                    session.vec.isNotBlank() -> StatusChip(
+                        session.vec,
+                        Mint,
+                        onClick = { onVec(session.vec) },
+                    )
                 }
             }
             Text(

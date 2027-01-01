@@ -11,10 +11,11 @@ the current NCVEC question pools, exactly the way a real exam is built:
 
 ## Download
 
-Download the signed APK: [HamBone-1.7.2.apk](https://github.com/N4ZXI/ham-bone/releases/download/v1.7.2/HamBone-1.7.2.apk)
-(8.4 MB). It is also in this repository at `dist/HamBone-1.7.2.apk`, and on the
-[v1.7.2 release page](https://github.com/N4ZXI/ham-bone/releases/tag/v1.7.2).
-Older versions are on their own releases: [1.7.1](https://github.com/N4ZXI/ham-bone/releases/tag/v1.7.1),
+Download the signed APK: [HamBone-1.7.3.apk](https://github.com/N4ZXI/ham-bone/releases/download/v1.7.3/HamBone-1.7.3.apk)
+(8.4 MB). It is also in this repository at `dist/HamBone-1.7.3.apk`, and on the
+[v1.7.3 release page](https://github.com/N4ZXI/ham-bone/releases/tag/v1.7.3).
+Older versions are on their own releases: [1.7.2](https://github.com/N4ZXI/ham-bone/releases/tag/v1.7.2),
+[1.7.1](https://github.com/N4ZXI/ham-bone/releases/tag/v1.7.1),
 [1.7.0](https://github.com/N4ZXI/ham-bone/releases/tag/v1.7.0),
 [1.6.7](https://github.com/N4ZXI/ham-bone/releases/tag/v1.6.7),
 [1.6.6](https://github.com/N4ZXI/ham-bone/releases/tag/v1.6.6),
@@ -83,7 +84,12 @@ installed version, the app says so and downloads nothing.
   directions to that place. Online sessions are marked and have no pin. The app
   asks for location permission only when you tap the current-location button.
   The map uses OpenStreetMap tiles (no Google account or key is needed) and the
-  Photon / Nominatim geocoders turn street addresses into map points.
+  Photon / Nominatim geocoders turn street addresses into map points. Tap the
+  VEC tag on a session (for example `ARRL/VEC`, `W5YI VEC`, `LAUREL VEC`) to see
+  what that Volunteer Examiner Coordinator is, its contact details, how to
+  become a VE with it, and links to its website and VE application page. Entries
+  exist for ARRL, W5YI, Laurel, Greater LA (GLAARG) and SANDARC; other VEC tags
+  get a general entry with the FCC list of VECs.
 
   **Where the list comes from, and how to list a test center.** The app reads
   the public ARRL exam session search at
