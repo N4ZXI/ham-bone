@@ -21,8 +21,8 @@ android {
         applicationId = "app.hambone"
         minSdk = 26
         targetSdk = 35
-        versionCode = 14
-        versionName = "1.6.7"
+        versionCode = 15
+        versionName = "1.7.0"
     }
 
     signingConfigs {
@@ -77,6 +77,8 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
+    // OpenStreetMap map view for exam session pins. No account or API key needed.
+    implementation("org.osmdroid:osmdroid-android:6.1.20")
 
     testImplementation("junit:junit:4.13.2")
     debugImplementation("androidx.compose.ui:ui-tooling")

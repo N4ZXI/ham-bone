@@ -33,12 +33,25 @@ class ProfileStore(context: Context) {
         get() = prefs.getInt(KEY_EXAM_LIMIT, DEFAULT_EXAM_LIMIT)
         set(value) = prefs.edit().putInt(KEY_EXAM_LIMIT, value).apply()
 
+    /** ZIP code last used to find test sessions. */
+    var sessionZip: String
+        get() = prefs.getString(KEY_SESSION_ZIP, "") ?: ""
+        set(value) = prefs.edit().putString(KEY_SESSION_ZIP, value).apply()
+
+    /** Search radius for test sessions, in miles. */
+    var sessionRadius: Int
+        get() = prefs.getInt(KEY_SESSION_RADIUS, DEFAULT_SESSION_RADIUS)
+        set(value) = prefs.edit().putInt(KEY_SESSION_RADIUS, value).apply()
+
     private companion object {
         const val KEY_PROFILE = "profile"
         const val KEY_LAST_CHECK = "last_pool_check"
         const val KEY_LAST_MESSAGE = "last_pool_message"
         const val KEY_EXAM_LIMIT = "exam_limit_minutes"
+        const val KEY_SESSION_ZIP = "session_zip"
+        const val KEY_SESSION_RADIUS = "session_radius"
         const val DEFAULT_EXAM_LIMIT = 60
+        const val DEFAULT_SESSION_RADIUS = 25
     }
 }
 

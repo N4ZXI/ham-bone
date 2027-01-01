@@ -409,6 +409,11 @@ fun HomeScreen(vm: AppViewModel) {
             ) { Text("Question pools") }
         }
 
+        OutlinedButton(
+            onClick = { vm.openSessions() },
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text("Find a test session near you") }
+
         Text(
             text = poolStatusLine(vm, pool?.questionCount ?: 0),
             style = MaterialTheme.typography.bodyMedium,

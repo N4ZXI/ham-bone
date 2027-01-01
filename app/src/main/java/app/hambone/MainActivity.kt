@@ -18,6 +18,7 @@ import app.hambone.ui.HomeScreen
 import app.hambone.ui.PoolsScreen
 import app.hambone.ui.PracticeScreen
 import app.hambone.ui.ResultScreen
+import app.hambone.ui.SessionsScreen
 import app.hambone.ui.SetupScreen
 import app.hambone.ui.WelcomeScreen
 
@@ -50,6 +51,7 @@ fun HamBoneApp(vm: AppViewModel = viewModel()) {
             Route.EXAM -> ExamScreen(vm)
             Route.RESULT -> ResultScreen(vm)
             Route.HISTORY -> HistoryScreen(vm)
+            Route.SESSIONS -> SessionsScreen(vm)
         }
     }
 }

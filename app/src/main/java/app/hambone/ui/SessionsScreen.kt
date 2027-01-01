@@ -1,0 +1,397 @@
+package app.hambone.ui
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import app.hambone.AppViewModel
+import app.hambone.BuildConfig
+import app.hambone.data.SessionFinder
+import app.hambone.data.TestSession
+import org.osmdroid.config.Configuration
+import org.osmdroid.tileprovider.tilesource.TileSourceFactory
+import org.osmdroid.util.BoundingBox
+import org.osmdroid.util.GeoPoint
+import org.osmdroid.views.CustomZoomButtonsController
+import org.osmdroid.views.MapView
+import org.osmdroid.views.overlay.Marker
+import java.io.File
+
+/** Exam sessions near the operator, with pins on a map and contact details. */
+@Composable
+fun SessionsScreen(vm: AppViewModel) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val pinned = vm.sessions.filter { it.hasPin }
+    val selected = vm.selectedSession
+
+    PageColumn {
+        BackRow(title = "Test sessions", onBack = { vm.openHome() }, backLabel = "Home")
+        NoticeBar(vm.notice) { vm.dismissNotice() }
+        Text(
+            "Find volunteer exam sessions near you. Sessions come from the ARRL exam " +
+                "session list, which covers ARRL/VEC, W5YI VEC and other volunteer examiners. " +
+                "Enter your ZIP code and a radius, then tap a pin or a session for the " +
+                "contact and directions.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
+        Panel {
+            Text("Where", style = MaterialTheme.typography.titleMedium, color = Amber)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                FormField(
+                    label = "ZIP code",
+                    value = vm.sessionZip,
+                    onChange = { vm.changeSessionZip(it) },
+                    placeholder = "e.g. 76107",
+                    keyboardType = KeyboardType.Number,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(25, 50, 100).forEach { miles ->
+                    FilterChip(
+                        selected = vm.sessionRadius == miles,
+                        onClick = { vm.chooseSessionRadius(miles) },
+                        label = { Text("$miles miles") },
+                    )
+                }
+            }
+            Button(
+                onClick = { vm.findSessions() },
+                enabled = !vm.sessionsBusy && vm.sessionZip.length == 5,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = Amber, contentColor = NavyDeep),
+            ) {
+                if (vm.sessionsBusy) {
+                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.width(10.dp))
+                }
+                Text(if (vm.sessionsBusy) "Searching..." else "Find test sessions")
+            }
+            if (vm.sessionsBusy && vm.sessionsStatus.isNotBlank()) {
+                Text(
+                    vm.sessionsStatus,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 12.sp,
+                )
+            }
+        }
+
+        if (!vm.sessionsBusy && vm.sessionsStatus.isNotBlank() && vm.sessions.isEmpty()) {
+            Text(
+                vm.sessionsStatus,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        if (vm.sessions.isNotEmpty()) {
+            if (pinned.isNotEmpty()) {
+                SessionsMap(
+                    sessions = pinned,
+                    selected = selected,
+                    onSelect = { vm.selectSession(it) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(300.dp)
+                        .clip(RoundedCornerShape(16.dp)),
+                )
+                Text(
+                    "Map data © OpenStreetMap contributors. Tap a pin for details.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 11.sp,
+                )
+            }
+
+            val current = selected ?: pinned.firstOrNull() ?: vm.sessions.firstOrNull()
+            if (current != null) {
+                SessionDetail(
+                    session = current,
+                    onDirections = {
+                        val opened = openDirections(context, current)
+                        if (!opened) vm.showNotice("Cannot open directions. Install Google Maps or a web browser.")
+                    },
+                    onWebsite = { openUrl(context, current.website) { vm.showNotice("Cannot open a web browser on this device.") } },
+                )
+            }
+
+            Text(
+                "All sessions (${vm.sessions.size})",
+                style = MaterialTheme.typography.titleMedium,
+                color = Paper,
+            )
+            if (!vm.sessionsBusy && vm.sessionsStatus.isNotBlank()) {
+                Text(
+                    vm.sessionsStatus,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 12.sp,
+                )
+            }
+            vm.sessions.forEach { session ->
+                SessionRow(
+                    session = session,
+                    selected = session.id == selected?.id,
+                    onClick = { vm.selectSession(session) },
+                )
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+    }
+}
+
+@Composable
+private fun SessionDetail(session: TestSession, onDirections: () -> Unit, onWebsite: () -> Unit) {
+    Panel {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                session.title.ifBlank { "Exam session" },
+                style = MaterialTheme.typography.titleMedium,
+                color = Paper,
+                modifier = Modifier.weight(1f),
+            )
+            val chip = when {
+                session.remote -> "Online" to Amber
+                session.vec.isNotBlank() -> session.vec to Mint
+                else -> "" to Mint
+            }
+            if (chip.first.isNotBlank()) StatusChip(chip.first, chip.second)
+        }
+        if (session.dateText.isNotBlank()) KeyValueLine("Date", session.dateText)
+        if (session.timeText.isNotBlank()) KeyValueLine("Time", session.timeText)
+        if (session.sponsor.isNotBlank()) KeyValueLine("Sponsor", session.sponsor)
+        if (session.vec.isNotBlank() && !session.remote) KeyValueLine("VEC", session.vec)
+        if (session.where.isNotBlank()) {
+            Text("Place", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(session.where, style = MaterialTheme.typography.bodyLarge, color = Paper)
+        }
+        if (session.contactName.isNotBlank()) KeyValueLine("Contact", session.contactName)
+        if (session.contactPhone.isNotBlank()) KeyValueLine("Phone", session.contactPhone)
+        if (session.contactEmail.isNotBlank()) KeyValueLine("Email", session.contactEmail)
+        if (session.contactName.isBlank() && session.contactPhone.isBlank() && session.contactEmail.isBlank()) {
+            Text(
+                "No contact details in the listing. Use the session website or the ARRL list.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 12.sp,
+            )
+        }
+        if (session.hasPin) {
+            Button(
+                onClick = onDirections,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = Amber, contentColor = NavyDeep),
+            ) { Text("Directions in Google Maps") }
+        } else if (session.remote) {
+            Text(
+                "Online session: there is no place to drive to. Use the session website to register.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 12.sp,
+            )
+        }
+        if (session.website.isNotBlank()) {
+            OutlinedButton(onClick = onWebsite, modifier = Modifier.fillMaxWidth()) {
+                Text("Session website")
+            }
+        }
+    }
+}
+
+@Composable
+private fun SessionRow(session: TestSession, selected: Boolean, onClick: () -> Unit) {
+    Card(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (selected) CardBlueHigh else MaterialTheme.colorScheme.surface,
+        ),
+        border = androidx.compose.foundation.BorderStroke(
+            width = if (selected) 2.dp else 1.dp,
+            color = if (selected) Amber else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
+        ),
+    ) {
+        androidx.compose.foundation.layout.Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    session.title.ifBlank { "Exam session" },
+                    style = MaterialTheme.typography.titleMedium,
+                    color = Paper,
+                    modifier = Modifier.weight(1f),
+                )
+                when {
+                    session.remote -> StatusChip("Online", Amber)
+                    session.vec.isNotBlank() -> StatusChip(session.vec, Mint)
+                }
+            }
+            Text(
+                listOf(session.dateText, session.timeText).filter { it.isNotBlank() }.joinToString("  ·  "),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 12.sp,
+            )
+            if (session.sponsor.isNotBlank()) {
+                Text(
+                    session.sponsor,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 12.sp,
+                )
+            }
+            if (session.where.isNotBlank()) {
+                Text(
+                    session.where,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 12.sp,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SessionsMap(
+    sessions: List<TestSession>,
+    selected: TestSession?,
+    onSelect: (TestSession) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val map = remember {
+        Configuration.getInstance().apply {
+            userAgentValue = "HamBone/" + BuildConfig.VERSION_NAME
+            osmdroidBasePath = File(context.filesDir, "osmdroid")
+            osmdroidTileCache = File(context.filesDir, "osmdroid/tiles")
+        }
+        MapView(context).apply {
+            setTileSource(TileSourceFactory.MAPNIK)
+            setMultiTouchControls(true)
+            zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
+            minZoomLevel = 3.0
+            maxZoomLevel = 18.0
+            controller.setZoom(8.0)
+            controller.setCenter(GeoPoint(39.8283, -98.5795))
+            onResume()
+        }
+    }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> map.onResume()
+                Lifecycle.Event.ON_PAUSE -> map.onPause()
+                else -> {}
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            map.onPause()
+            map.onDetach()
+        }
+    }
+    val shown = remember { arrayOfNulls<List<TestSession>>(1) }
+    val focused = remember { arrayOfNulls<String>(1) }
+
+    AndroidView(
+        factory = { map },
+        modifier = modifier,
+        update = { view ->
+            if (shown[0] !== sessions) {
+                shown[0] = sessions
+                focused[0] = null
+                view.overlays.clear()
+                sessions.forEach { session ->
+                    val point = GeoPoint(session.lat ?: return@forEach, session.lon ?: return@forEach)
+                    val marker = Marker(view).apply {
+                        position = point
+                        setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                        title = session.title
+                        snippet = listOf(session.dateText, session.timeText)
+                            .filter { it.isNotBlank() }.joinToString("  ·  ")
+                        setOnMarkerClickListener { _, _ ->
+                            onSelect(session)
+                            true
+                        }
+                    }
+                    view.overlays.add(marker)
+                }
+                val lats = sessions.mapNotNull { it.lat }
+                val lons = sessions.mapNotNull { it.lon }
+                if (lats.isNotEmpty() && lons.isNotEmpty()) {
+                    val box = BoundingBox(
+                        lats.max(), lons.max(), lats.min(), lons.min(),
+                    )
+                    view.post { view.zoomToBoundingBox(box, false, 70) }
+                }
+                view.invalidate()
+            }
+            if (selected != null && selected.id != focused[0]) {
+                val lat = selected.lat
+                val lon = selected.lon
+                if (lat != null && lon != null) {
+                    focused[0] = selected.id
+                    view.controller.animateTo(GeoPoint(lat, lon))
+                    if (view.zoomLevelDouble < 12.0) view.controller.setZoom(12.0)
+                }
+            }
+        },
+    )
+}
+
+private fun openDirections(context: Context, session: TestSession): Boolean {
+    val url = SessionFinder.directionsUrl(session) ?: return false
+    return try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        true
+    } catch (e: Exception) {
+        false
+    }
+}
+
+private fun openUrl(context: Context, url: String, onFail: () -> Unit) {
+    if (url.isBlank()) return
+    try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    } catch (e: Exception) {
+        onFail()
+    }
+}

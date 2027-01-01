@@ -16,20 +16,25 @@ import app.hambone.data.PoolDates
 import app.hambone.data.PoolRepository
 import app.hambone.data.PoolSummary
 import app.hambone.data.PracticeSession
+import app.hambone.data.PrefsGeocodeCache
 import app.hambone.data.Profile
 import app.hambone.data.ProfileStore
+import app.hambone.data.SessionFinder
+import app.hambone.data.TestSession
 import app.hambone.data.Updater
+import kotlinx.coroutines.Dispatchers
 import app.hambone.print.PaperKind
 import app.hambone.print.PrintRequest
 import kotlinx.coroutines.launch
 
-enum class Route { WELCOME, SETUP, HOME, POOLS, PRACTICE, EXAM, RESULT, HISTORY }
+enum class Route { WELCOME, SETUP, HOME, POOLS, PRACTICE, EXAM, RESULT, HISTORY, SESSIONS }
 
 class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     private val store = ProfileStore(application)
     private val repository = PoolRepository(application)
     private val historyStore = HistoryStore(application)
+    private val geoCache = PrefsGeocodeCache(application)
 
     var route by mutableStateOf(Route.WELCOME)
         private set
@@ -60,6 +65,20 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     var examLimitMinutes by mutableStateOf(store.examLimitMinutes)
         private set
     var history by mutableStateOf<List<HistoryEntry>>(emptyList())
+        private set
+
+    /** Exam sessions found near [sessionZip], with map points when geocoded. */
+    var sessions by mutableStateOf<List<TestSession>>(emptyList())
+        private set
+    var sessionsBusy by mutableStateOf(false)
+        private set
+    var sessionsStatus by mutableStateOf("")
+        private set
+    var selectedSession by mutableStateOf<TestSession?>(null)
+        private set
+    var sessionZip by mutableStateOf(store.sessionZip)
+        private set
+    var sessionRadius by mutableStateOf(store.sessionRadius)
         private set
 
     val isFirstRun: Boolean get() = profile.name.isBlank() && profile.call.isBlank()
@@ -112,6 +131,49 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         route = Route.HISTORY
     }
 
+    fun openSessions() {
+        route = Route.SESSIONS
+    }
+
+    fun changeSessionZip(text: String) {
+        sessionZip = text.filter { it.isDigit() }.take(5)
+        store.sessionZip = sessionZip
+    }
+
+    fun chooseSessionRadius(miles: Int) {
+        sessionRadius = miles.coerceIn(10, 250)
+        store.sessionRadius = sessionRadius
+    }
+
+    fun selectSession(session: TestSession) {
+        selectedSession = session
+    }
+
+    /** Reads the ARRL list for the ZIP and radius, then places each address on the map. */
+    fun findSessions() {
+        if (sessionsBusy) return
+        viewModelScope.launch {
+            sessionsBusy = true
+            sessions = emptyList()
+            selectedSession = null
+            sessionsStatus = "Reading the session list..."
+            val outcome = SessionFinder.find(
+                zip = sessionZip,
+                radiusMiles = sessionRadius,
+                cache = geoCache,
+                progress = { message ->
+                    viewModelScope.launch(Dispatchers.Main.immediate) {
+                        if (sessionsBusy) sessionsStatus = message
+                    }
+                },
+            )
+            sessions = outcome.sessions
+            selectedSession = null
+            sessionsStatus = outcome.message
+            sessionsBusy = false
+        }
+    }
+
     /** Operators keep separate histories: one per call sign, or per name. */
     fun reloadHistory() {
         history = historyStore.load(historyStore.operatorKey(profile))
@@ -133,6 +195,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun dismissNotice() {
         notice = null
+    }
+
+    /** Shows a short message in the notice bar, e.g. when no map app answers. */
+    fun showNotice(text: String) {
+        notice = text
     }
 
     /**
