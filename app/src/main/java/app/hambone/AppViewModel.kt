@@ -71,6 +71,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         private set
     var updateBusy by mutableStateOf(false)
         private set
+
+    /** Newest version on GitHub when it is newer than this build, else null. */
+    var updateAvailable by mutableStateOf<String?>(null)
+        private set
     var lastChecked by mutableStateOf(store.lastPoolCheck)
         private set
 
@@ -109,6 +113,17 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
         val stale = System.currentTimeMillis() - store.lastPoolCheck > 12L * 60 * 60 * 1000
         if (stale) refreshPools(silent = true)
+        checkLatestQuietly()
+    }
+
+    /** Asks GitHub for the newest release without a message, for the splash glow. */
+    private fun checkLatestQuietly() {
+        viewModelScope.launch {
+            val release = Updater.latest() ?: return@launch
+            if (Updater.compareVersions(release.version, BuildConfig.VERSION_NAME) > 0) {
+                updateAvailable = release.version
+            }
+        }
     }
 
     fun selectedSummary(): PoolSummary? = pools.firstOrNull { it.ref.licenseClass == selectedClass }
@@ -340,6 +355,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             }
             val order = Updater.compareVersions(release.version, BuildConfig.VERSION_NAME)
             if (order <= 0) {
+                updateAvailable = null
                 updateBusy = false
                 notice = if (order == 0) {
                     "You have the newest version, ${BuildConfig.VERSION_NAME}."
@@ -349,6 +365,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 return@launch
             }
+            updateAvailable = release.version
             notice = "Downloading version ${release.version}…"
             val file = Updater.download(getApplication(), release)
             updateBusy = false

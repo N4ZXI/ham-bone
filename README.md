@@ -11,10 +11,11 @@ the current NCVEC question pools, exactly the way a real exam is built:
 
 ## Download
 
-Download the signed APK: [HamBone-1.7.1.apk](https://github.com/N4ZXI/ham-bone/releases/download/v1.7.1/HamBone-1.7.1.apk)
-(8.4 MB). It is also in this repository at `dist/HamBone-1.7.1.apk`, and on the
-[v1.7.1 release page](https://github.com/N4ZXI/ham-bone/releases/tag/v1.7.1).
-Older versions are on their own releases: [1.7.0](https://github.com/N4ZXI/ham-bone/releases/tag/v1.7.0),
+Download the signed APK: [HamBone-1.7.2.apk](https://github.com/N4ZXI/ham-bone/releases/download/v1.7.2/HamBone-1.7.2.apk)
+(8.4 MB). It is also in this repository at `dist/HamBone-1.7.2.apk`, and on the
+[v1.7.2 release page](https://github.com/N4ZXI/ham-bone/releases/tag/v1.7.2).
+Older versions are on their own releases: [1.7.1](https://github.com/N4ZXI/ham-bone/releases/tag/v1.7.1),
+[1.7.0](https://github.com/N4ZXI/ham-bone/releases/tag/v1.7.0),
 [1.6.7](https://github.com/N4ZXI/ham-bone/releases/tag/v1.6.7),
 [1.6.6](https://github.com/N4ZXI/ham-bone/releases/tag/v1.6.6),
 [1.6.5](https://github.com/N4ZXI/ham-bone/releases/tag/v1.6.5),
@@ -35,11 +36,13 @@ because a starter copy of every pool and figure is inside the APK.
 
 ## Updates
 
-The start screen shows the version number under the logo. Tap the logo to
-check GitHub for a newer release. If there is one, the app downloads the APK
-and opens the Android installer. Android asks once for permission to install
-unknown apps for Ham Bone; allow it, then tap Install. If the release is not
-newer than the installed version, the app says so and downloads nothing.
+The start screen shows the version number under the logo. When it opens, the
+app quietly checks GitHub for a newer release. If there is one, a slow blue
+glow pulses around the logo and a blue line says which version is available.
+Tap the logo to download it. The app downloads the APK and opens the Android
+installer. Android asks once for permission to install unknown apps for Ham
+Bone; allow it, then tap Install. If the release is not newer than the
+installed version, the app says so and downloads nothing.
 
 ## What the app does
 

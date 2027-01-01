@@ -1,5 +1,11 @@
 package app.hambone.ui
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -40,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -74,28 +81,60 @@ fun WelcomeScreen(vm: AppViewModel) {
     ) {
         Spacer(Modifier.height(28.dp))
         NoticeBar(vm.notice) { vm.dismissNotice() }
-        Box(
-            modifier = Modifier
-                .size(196.dp)
-                .clip(RoundedCornerShape(34.dp))
-                .border(2.dp, Amber.copy(alpha = 0.7f), RoundedCornerShape(34.dp))
-                .clickable { vm.checkForUpdate() },
-            contentAlignment = Alignment.Center,
-        ) {
-            Image(
-                painter = painterResource(R.drawable.ham_bone_logo),
-                contentDescription = "Ham Bone logo",
-                modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop,
-            )
-            if (vm.updateBusy) {
+        val glow = rememberInfiniteTransition(label = "updateGlow")
+        val glowAlpha by glow.animateFloat(
+            initialValue = 0.12f,
+            targetValue = 0.85f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1900, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "glowAlpha",
+        )
+        val newVersion = vm.updateAvailable
+        Box(contentAlignment = Alignment.Center) {
+            if (newVersion != null) {
                 Box(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.55f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    CircularProgressIndicator(modifier = Modifier.size(40.dp), color = Amber)
+                        .size(240.dp)
+                        .background(
+                            Brush.radialGradient(
+                                0.0f to GlowBlue.copy(alpha = 0.50f * glowAlpha),
+                                0.62f to GlowBlue.copy(alpha = 0.30f * glowAlpha),
+                                1.0f to Color.Transparent,
+                            ),
+                            CircleShape,
+                        ),
+                )
+                Box(
+                    modifier = Modifier
+                        .size(212.dp)
+                        .border(3.dp, GlowBlue.copy(alpha = 0.8f * glowAlpha), RoundedCornerShape(40.dp)),
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .size(196.dp)
+                    .clip(RoundedCornerShape(34.dp))
+                    .border(2.dp, Amber.copy(alpha = 0.7f), RoundedCornerShape(34.dp))
+                    .clickable { vm.checkForUpdate() },
+                contentAlignment = Alignment.Center,
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.ham_bone_logo),
+                    contentDescription = "Ham Bone logo",
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop,
+                )
+                if (vm.updateBusy) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color.Black.copy(alpha = 0.55f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(40.dp), color = Amber)
+                    }
                 }
             }
         }
@@ -114,6 +153,16 @@ fun WelcomeScreen(vm: AppViewModel) {
             textAlign = TextAlign.Center,
             fontSize = 11.sp,
         )
+        if (newVersion != null) {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "Version $newVersion is available. Tap the logo to install it.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = GlowBlue,
+                textAlign = TextAlign.Center,
+                fontSize = 11.sp,
+            )
+        }
         Spacer(Modifier.height(16.dp))
         Text(
             text = "HAM BONE",
