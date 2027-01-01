@@ -17,6 +17,7 @@ import androidx.lifecycle.viewModelScope
 import app.hambone.data.CallLookup
 import app.hambone.data.ExamGenerator
 import app.hambone.data.ExamSession
+import app.hambone.data.FindProgress
 import app.hambone.data.HistoryEntry
 import app.hambone.data.HistoryStore
 import app.hambone.data.Pool
@@ -90,6 +91,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     var sessionsBusy by mutableStateOf(false)
         private set
     var sessionsStatus by mutableStateOf("")
+        private set
+    /** Count for the loading bar while a search runs, else null. */
+    var sessionsProgress by mutableStateOf<FindProgress?>(null)
         private set
     var selectedSession by mutableStateOf<TestSession?>(null)
         private set
@@ -184,6 +188,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             sessionsBusy = true
             sessions = emptyList()
             selectedSession = null
+            sessionsProgress = FindProgress(0, 0)
             sessionsStatus = "Reading the session list..."
             runFind(sessionZip)
         }
@@ -212,6 +217,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             sessionsBusy = true
             sessions = emptyList()
             selectedSession = null
+            sessionsProgress = FindProgress(0, 0)
             sessionsStatus = "Finding your location..."
             val place = currentLocation()
             if (place == null) {
@@ -238,15 +244,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             zip = zip,
             radiusMiles = sessionRadius,
             cache = geoCache,
-            progress = { message ->
+            progress = { step ->
                 viewModelScope.launch(Dispatchers.Main.immediate) {
-                    if (sessionsBusy) sessionsStatus = message
+                    if (sessionsBusy) sessionsProgress = step
                 }
             },
         )
         sessions = outcome.sessions
         selectedSession = null
         sessionsStatus = outcome.message
+        sessionsProgress = null
         sessionsBusy = false
     }
 

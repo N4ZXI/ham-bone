@@ -53,6 +53,9 @@ data class TestSession(
         get() = listOf(contactName, contactPhone, contactEmail).filter { it.isNotBlank() }.joinToString("  ·  ")
 }
 
+/** Count for the loading bar. [total] 0 means the step has no count yet. */
+data class FindProgress(val current: Int, val total: Int)
+
 /** Small on-device store for geocoder answers so the same street is asked once. */
 interface GeocodeCache {
     fun get(key: String): String?
@@ -128,13 +131,13 @@ object SessionFinder {
         zip: String,
         radiusMiles: Int,
         cache: GeocodeCache,
-        progress: (String) -> Unit,
+        progress: (FindProgress) -> Unit,
     ): Outcome = withContext(Dispatchers.IO) {
         val cleanZip = zip.trim()
         if (!cleanZip.matches(Regex("^\\d{5}$"))) {
             return@withContext Outcome(emptyList(), "Enter a 5-digit ZIP code.")
         }
-        progress("Reading the session list...")
+        progress(FindProgress(0, 0))
         val firstHtml = runCatching { get(searchUrl(cleanZip, radiusMiles, 1)) }.getOrNull()
             ?: return@withContext Outcome(
                 emptyList(),
@@ -156,6 +159,7 @@ object SessionFinder {
         }
         val chosen = rows.distinctBy { it.path }.take(wanted)
 
+        progress(FindProgress(0, chosen.size))
         val detailGate = Semaphore(4)
         val detailDone = AtomicInteger(0)
         val detailed = coroutineScope {
@@ -167,13 +171,15 @@ object SessionFinder {
                             ?.let { parseDetail(it, url, row) }
                             ?: fallbackSession(url, row)
                         val done = detailDone.incrementAndGet()
-                        progress("Loading session $done of ${chosen.size}...")
+                        progress(FindProgress(done, chosen.size))
                         session
                     }
                 }
             }.awaitAll()
         }
 
+        val geoTotal = detailed.count { !it.geoQuery.isNullOrBlank() }
+        if (geoTotal > 0) progress(FindProgress(0, geoTotal))
         val geoGate = Semaphore(4)
         val geoDone = AtomicInteger(0)
         val geocoded = coroutineScope {
@@ -186,7 +192,7 @@ object SessionFinder {
                         geoGate.withPermit {
                             val point = runCatching { geocode(query, cache) }.getOrNull()
                             val done = geoDone.incrementAndGet()
-                            progress("Putting pins on the map... $done")
+                            progress(FindProgress(done, geoTotal))
                             if (point == null) {
                                 session
                             } else {

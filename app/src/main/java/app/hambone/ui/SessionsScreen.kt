@@ -7,7 +7,12 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,7 +29,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -39,6 +44,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -99,8 +106,8 @@ fun SessionsScreen(vm: AppViewModel) {
         BackRow(title = "Test sessions", onBack = { vm.openHome() }, backLabel = "Home")
         NoticeBar(vm.notice) { vm.dismissNotice() }
         Text(
-            "Find volunteer exam sessions near you. Enter your ZIP code, or tap " +
-                "\"Use my current location\" to use GPS, pick a radius, then tap a pin " +
+            "Find volunteer exam sessions near you. Pick a radius, enter your ZIP code " +
+                "or tap GPS to use your current location, then tap a pin " +
                 "or a session for the contact and directions. Tap the VEC tag for " +
                 "details about that coordinator and how to become a Volunteer Examiner.",
             style = MaterialTheme.typography.bodyMedium,
@@ -109,24 +116,33 @@ fun SessionsScreen(vm: AppViewModel) {
 
         Panel {
             Text("Where", style = MaterialTheme.typography.titleMedium, color = Amber)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                FormField(
-                    label = "ZIP code",
-                    value = vm.sessionZip,
-                    onChange = { vm.changeSessionZip(it) },
-                    placeholder = "e.g. 76107",
-                    keyboardType = KeyboardType.Number,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
                 listOf(25, 50, 100).forEach { miles ->
-                    FilterChip(
+                    RangeChip(
+                        label = "$miles mi",
                         selected = vm.sessionRadius == miles,
+                        enabled = !vm.sessionsBusy,
                         onClick = { vm.chooseSessionRadius(miles) },
-                        label = { Text("$miles miles") },
                     )
                 }
+                FormField(
+                    label = "ZIP",
+                    value = vm.sessionZip,
+                    onChange = { vm.changeSessionZip(it) },
+                    placeholder = "76107",
+                    keyboardType = KeyboardType.Number,
+                    modifier = Modifier.width(92.dp),
+                )
+                Spacer(Modifier.weight(1f))
+                OutlinedButton(
+                    onClick = startNearMe,
+                    enabled = !vm.sessionsBusy,
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                ) { Text("GPS", fontSize = 12.sp) }
             }
             Button(
                 onClick = { vm.findSessions() },
@@ -140,18 +156,38 @@ fun SessionsScreen(vm: AppViewModel) {
                 }
                 Text(if (vm.sessionsBusy) "Searching..." else "Find test sessions")
             }
-            OutlinedButton(
-                onClick = startNearMe,
-                enabled = !vm.sessionsBusy,
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text("Use my current location (GPS)") }
-            if (vm.sessionsBusy && vm.sessionsStatus.isNotBlank()) {
-                Text(
-                    vm.sessionsStatus,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 12.sp,
-                )
+            if (vm.sessionsBusy) {
+                val step = vm.sessionsProgress
+                if (step != null && step.total > 0) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        LinearProgressIndicator(
+                            progress = { step.current.toFloat() / step.total },
+                            modifier = Modifier.weight(1f),
+                            color = Amber,
+                            trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                        )
+                        Text("${step.current}", color = Paper, fontSize = 12.sp)
+                        Text("/ ${step.total}", color = Muted, fontSize = 12.sp)
+                    }
+                } else {
+                    LinearProgressIndicator(
+                        modifier = Modifier.fillMaxWidth(),
+                        color = Amber,
+                        trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                    )
+                    if (vm.sessionsStatus.isNotBlank()) {
+                        Text(
+                            vm.sessionsStatus,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 12.sp,
+                        )
+                    }
+                }
             }
         }
 
@@ -459,6 +495,27 @@ private fun SessionRow(
                 )
             }
         }
+    }
+}
+
+/** Small rounded toggle for the radius choices. */
+@Composable
+private fun RangeChip(label: String, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(50)
+    Box(
+        modifier = Modifier
+            .clip(shape)
+            .background(if (selected) Amber else Color.Transparent)
+            .border(1.dp, if (selected) Amber else MaterialTheme.colorScheme.outline, shape)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+    ) {
+        Text(
+            label,
+            color = if (selected) NavyDeep else Paper,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
     }
 }
 
