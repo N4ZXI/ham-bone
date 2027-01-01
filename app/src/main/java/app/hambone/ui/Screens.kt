@@ -214,7 +214,7 @@ fun SetupScreen(vm: AppViewModel) {
                 label = "Current call sign (optional)",
                 value = call,
                 onChange = { call = it.uppercase().filter { c -> c.isLetterOrDigit() }.take(7) },
-                placeholder = "KD4LDX",
+                placeholder = "AB0CDE",
                 modifier = Modifier.weight(1f),
             )
             Spacer(Modifier.width(10.dp))

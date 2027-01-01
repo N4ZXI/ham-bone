@@ -11,10 +11,11 @@ the current NCVEC question pools, exactly the way a real exam is built:
 
 ## Download
 
-Download the signed APK: [HamBone-1.6.5.apk](https://github.com/N4ZXI/ham-bone/releases/download/v1.6.5/HamBone-1.6.5.apk)
-(7.9 MB). It is also in this repository at `dist/HamBone-1.6.5.apk`, and on the
-[v1.6.5 release page](https://github.com/N4ZXI/ham-bone/releases/tag/v1.6.5).
-Older versions are on their own releases: [1.6.4](https://github.com/N4ZXI/ham-bone/releases/tag/v1.6.4),
+Download the signed APK: [HamBone-1.6.6.apk](https://github.com/N4ZXI/ham-bone/releases/download/v1.6.6/HamBone-1.6.6.apk)
+(7.9 MB). It is also in this repository at `dist/HamBone-1.6.6.apk`, and on the
+[v1.6.6 release page](https://github.com/N4ZXI/ham-bone/releases/tag/v1.6.6).
+Older versions are on their own releases: [1.6.5](https://github.com/N4ZXI/ham-bone/releases/tag/v1.6.5),
+[1.6.4](https://github.com/N4ZXI/ham-bone/releases/tag/v1.6.4),
 [1.6.3](https://github.com/N4ZXI/ham-bone/releases/tag/v1.6.3),
 [1.6.2](https://github.com/N4ZXI/ham-bone/releases/tag/v1.6.2),
 [1.6.1](https://github.com/N4ZXI/ham-bone/releases/tag/v1.6.1),
