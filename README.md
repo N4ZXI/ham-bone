@@ -11,10 +11,11 @@ the current NCVEC question pools, exactly the way a real exam is built:
 
 ## Download
 
-Download the signed APK: [HamBone-1.7.4.apk](https://github.com/N4ZXI/ham-bone/releases/download/v1.7.4/HamBone-1.7.4.apk)
-(8.4 MB). It is also in this repository at `dist/HamBone-1.7.4.apk`, and on the
-[v1.7.4 release page](https://github.com/N4ZXI/ham-bone/releases/tag/v1.7.4).
-Older versions are on their own releases: [1.7.3](https://github.com/N4ZXI/ham-bone/releases/tag/v1.7.3),
+Download the signed APK: [HamBone-1.7.5.apk](https://github.com/N4ZXI/ham-bone/releases/download/v1.7.5/HamBone-1.7.5.apk)
+(8.4 MB). It is also in this repository at `dist/HamBone-1.7.5.apk`, and on the
+[v1.7.5 release page](https://github.com/N4ZXI/ham-bone/releases/tag/v1.7.5).
+Older versions are on their own releases: [1.7.4](https://github.com/N4ZXI/ham-bone/releases/tag/v1.7.4),
+[1.7.3](https://github.com/N4ZXI/ham-bone/releases/tag/v1.7.3),
 [1.7.2](https://github.com/N4ZXI/ham-bone/releases/tag/v1.7.2),
 [1.7.1](https://github.com/N4ZXI/ham-bone/releases/tag/v1.7.1),
 [1.7.0](https://github.com/N4ZXI/ham-bone/releases/tag/v1.7.0),
@@ -76,8 +77,9 @@ installed version, the app says so and downloads nothing.
   operator (call sign or name) and you get that operator's own history. The
   history is stored on the phone only, and you can clear it.
 - **Test sessions.** Pick a radius (25, 50 or 100 miles), enter a ZIP code,
-  or tap GPS to use the device position, all on one line, to find
-  volunteer exam sessions near you. While the list loads, a progress bar shows
+  or tap "GPS Find Zip" to fill the ZIP code from the device position, all on
+  one line. The GPS button does not start a search; tap "Find test sessions"
+  when the ZIP code is ready. While the list loads, a progress bar shows
   the current step and the total (for example 19 / 24). The list comes from the ARRL exam session
   finder (arrl.org), which includes ARRL/VEC, W5YI VEC and other volunteer
   examiners, with date, time, sponsor, place and contact name, phone and email.

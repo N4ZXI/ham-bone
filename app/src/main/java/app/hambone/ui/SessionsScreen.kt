@@ -76,13 +76,14 @@ fun SessionsScreen(vm: AppViewModel) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val pinned = vm.sessions.filter { it.hasPin }
     val selected = vm.selectedSession
+    val busy = vm.sessionsBusy || vm.zipBusy
     var vecInfo by remember { mutableStateOf<VecInfo?>(null) }
     val locationLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
     ) { result ->
         val granted = result[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
             result[Manifest.permission.ACCESS_COARSE_LOCATION] == true
-        if (granted) vm.findSessionsNearMe() else vm.showNotice(
+        if (granted) vm.findZipNearMe() else vm.showNotice(
             "Location access is off. Allow it to use your current position, or enter your ZIP code.",
         )
     }
@@ -90,7 +91,7 @@ fun SessionsScreen(vm: AppViewModel) {
         val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)
         val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION)
         if (fine == PackageManager.PERMISSION_GRANTED || coarse == PackageManager.PERMISSION_GRANTED) {
-            vm.findSessionsNearMe()
+            vm.findZipNearMe()
         } else {
             locationLauncher.launch(
                 arrayOf(
@@ -107,7 +108,8 @@ fun SessionsScreen(vm: AppViewModel) {
         NoticeBar(vm.notice) { vm.dismissNotice() }
         Text(
             "Find volunteer exam sessions near you. Pick a radius, enter your ZIP code " +
-                "or tap GPS to use your current location, then tap a pin " +
+                "or tap GPS Find Zip to fill it from your current location, then tap " +
+                "Find test sessions. Tap a pin " +
                 "or a session for the contact and directions. Tap the VEC tag for " +
                 "details about that coordinator and how to become a Volunteer Examiner.",
             style = MaterialTheme.typography.bodyMedium,
@@ -125,7 +127,7 @@ fun SessionsScreen(vm: AppViewModel) {
                     RangeChip(
                         label = "$miles mi",
                         selected = vm.sessionRadius == miles,
-                        enabled = !vm.sessionsBusy,
+                        enabled = !busy,
                         onClick = { vm.chooseSessionRadius(miles) },
                     )
                 }
@@ -135,18 +137,18 @@ fun SessionsScreen(vm: AppViewModel) {
                     onChange = { vm.changeSessionZip(it) },
                     placeholder = "76107",
                     keyboardType = KeyboardType.Number,
-                    modifier = Modifier.width(92.dp),
+                    modifier = Modifier.width(88.dp),
                 )
                 Spacer(Modifier.weight(1f))
                 OutlinedButton(
                     onClick = startNearMe,
-                    enabled = !vm.sessionsBusy,
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                ) { Text("GPS", fontSize = 12.sp) }
+                    enabled = !busy,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                ) { Text("GPS Find Zip", fontSize = 11.sp) }
             }
             Button(
                 onClick = { vm.findSessions() },
-                enabled = !vm.sessionsBusy && vm.sessionZip.length == 5,
+                enabled = !busy && vm.sessionZip.length == 5,
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(containerColor = Amber, contentColor = NavyDeep),
             ) {
@@ -156,7 +158,7 @@ fun SessionsScreen(vm: AppViewModel) {
                 }
                 Text(if (vm.sessionsBusy) "Searching..." else "Find test sessions")
             }
-            if (vm.sessionsBusy) {
+            if (busy) {
                 val step = vm.sessionsProgress
                 if (step != null && step.total > 0) {
                     Row(

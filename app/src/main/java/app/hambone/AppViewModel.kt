@@ -95,6 +95,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     /** Count for the loading bar while a search runs, else null. */
     var sessionsProgress by mutableStateOf<FindProgress?>(null)
         private set
+    /** True while the GPS button turns the device position into a ZIP code. */
+    var zipBusy by mutableStateOf(false)
+        private set
     var selectedSession by mutableStateOf<TestSession?>(null)
         private set
     var sessionZip by mutableStateOf(store.sessionZip)
@@ -183,7 +186,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Reads the ARRL list for the ZIP and radius, then places each address on the map. */
     fun findSessions() {
-        if (sessionsBusy) return
+        if (sessionsBusy || zipBusy) return
+        dismissNotice()
         viewModelScope.launch {
             sessionsBusy = true
             sessions = emptyList()
@@ -204,38 +208,37 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /**
-     * Uses the current position (GPS or network), turns it into a ZIP code and
-     * runs the same session search. Needs location permission.
+     * Uses the current position (GPS or network) and fills the ZIP code box.
+     * It does not start a search; the operator taps Find test sessions.
      */
-    fun findSessionsNearMe() {
-        if (sessionsBusy) return
+    fun findZipNearMe() {
+        if (sessionsBusy || zipBusy) return
         if (!hasLocationPermission()) {
             showNotice("Allow location access to use your current position, or enter your ZIP code.")
             return
         }
         viewModelScope.launch {
-            sessionsBusy = true
-            sessions = emptyList()
-            selectedSession = null
-            sessionsProgress = FindProgress(0, 0)
+            zipBusy = true
             sessionsStatus = "Finding your location..."
             val place = currentLocation()
             if (place == null) {
-                sessionsBusy = false
-                sessionsStatus = "Cannot get your location. Turn on location and try again, or enter your ZIP code."
+                zipBusy = false
+                sessionsStatus = ""
+                showNotice("Cannot get your location. Turn on location and try again, or enter your ZIP code.")
                 return@launch
             }
             sessionsStatus = "Finding your ZIP code..."
             val zip = withContext(Dispatchers.IO) {
                 runCatching { SessionFinder.reverseZip(place.first, place.second) }.getOrNull()
             }
+            zipBusy = false
+            sessionsStatus = ""
             if (zip == null) {
-                sessionsBusy = false
-                sessionsStatus = "Cannot find a ZIP code for your position. Enter your ZIP code."
+                showNotice("Cannot find a ZIP code for your position. Enter your ZIP code.")
                 return@launch
             }
             changeSessionZip(zip)
-            runFind(zip)
+            showNotice("ZIP code set to $zip. Tap Find test sessions to search.")
         }
     }
 
