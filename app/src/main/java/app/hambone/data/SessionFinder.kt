@@ -97,7 +97,6 @@ object SessionFinder {
     private const val NOMINATIM = "https://nominatim.openstreetmap.org"
     private const val USER_AGENT = "HamBone/1.7 (Android; amateur radio exam app)"
     private const val PAGE_SIZE = 8
-    private const val MAX_SESSIONS = 40
 
     private val json = Json { ignoreUnknownKeys = true }
     private val PHONE = Regex("\\(?\\d{3}\\)?[ .-]?\\d{3}[ .-]\\d{4}")
@@ -150,7 +149,7 @@ object SessionFinder {
                 "No test sessions found within $radiusMiles miles of $cleanZip. Try a larger radius.",
             )
         }
-        val wanted = minOf(maxOf(firstPage.total, firstPage.rows.size), MAX_SESSIONS)
+        val wanted = maxOf(firstPage.total, firstPage.rows.size)
         val pages = (wanted + PAGE_SIZE - 1) / PAGE_SIZE
         val rows = firstPage.rows.toMutableList()
         for (page in 2..pages) {

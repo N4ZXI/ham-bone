@@ -11,10 +11,11 @@ the current NCVEC question pools, exactly the way a real exam is built:
 
 ## Download
 
-Download the signed APK: [HamBone-1.7.5.apk](https://github.com/N4ZXI/ham-bone/releases/download/v1.7.5/HamBone-1.7.5.apk)
-(8.4 MB). It is also in this repository at `dist/HamBone-1.7.5.apk`, and on the
-[v1.7.5 release page](https://github.com/N4ZXI/ham-bone/releases/tag/v1.7.5).
-Older versions are on their own releases: [1.7.4](https://github.com/N4ZXI/ham-bone/releases/tag/v1.7.4),
+Download the signed APK: [HamBone-1.7.6.apk](https://github.com/N4ZXI/ham-bone/releases/download/v1.7.6/HamBone-1.7.6.apk)
+(8.4 MB). It is also in this repository at `dist/HamBone-1.7.6.apk`, and on the
+[v1.7.6 release page](https://github.com/N4ZXI/ham-bone/releases/tag/v1.7.6).
+Older versions are on their own releases: [1.7.5](https://github.com/N4ZXI/ham-bone/releases/tag/v1.7.5),
+[1.7.4](https://github.com/N4ZXI/ham-bone/releases/tag/v1.7.4),
 [1.7.3](https://github.com/N4ZXI/ham-bone/releases/tag/v1.7.3),
 [1.7.2](https://github.com/N4ZXI/ham-bone/releases/tag/v1.7.2),
 [1.7.1](https://github.com/N4ZXI/ham-bone/releases/tag/v1.7.1),
@@ -80,7 +81,8 @@ installed version, the app says so and downloads nothing.
   or tap "GPS Find Zip" to fill the ZIP code from the device position, all on
   one line. The GPS button does not start a search; tap "Find test sessions"
   when the ZIP code is ready. While the list loads, a progress bar shows
-  the current step and the total (for example 19 / 24). The list comes from the ARRL exam session
+  the current step and the total (for example 19 / 24). The total is the real
+  number of sessions found; the app loads every session it finds. The list comes from the ARRL exam session
   finder (arrl.org), which includes ARRL/VEC, W5YI VEC and other volunteer
   examiners, with date, time, sponsor, place and contact name, phone and email.
   In-person sessions appear as pins on a map; tap a pin or a session to see the
